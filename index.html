@@ -4,43 +4,53 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Odd Answer Out</title>
+<meta name="theme-color" content="#05070d">
 <meta name="description" content="A party game for 2 to 5 friends on their phones. Everyone gets the same question except the secret imposter. Answer in secret, explain, then vote out the odd one.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;800&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#ffcf3f;--ink:#1b1b1b;--card:#fff;--red:#e8344e;--teal:#14a38b;--mute:#5b5238}
+:root{--bg:#05070d;--ink:#e8f6ff;--card:rgba(14,22,38,.72);--line:rgba(62,240,255,.28);--cyan:#3ef0ff;--lime:#c6ff3d;--red:#ff3b6b;--mute:#8aa3b8}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:600 17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+body{margin:0;color:var(--ink);font:500 17px/1.5 "Space Grotesk",system-ui,sans-serif;overflow-x:clip;min-height:100vh;
+background:radial-gradient(ellipse at 50% -10%,rgba(62,240,255,.22),transparent 60%),
+linear-gradient(rgba(62,240,255,.06) 1px,transparent 1px) 0 0/32px 32px,
+linear-gradient(90deg,rgba(62,240,255,.06) 1px,transparent 1px) 0 0/32px 32px,var(--bg);background-attachment:fixed}
 main{max-width:560px;margin:0 auto;padding:16px 16px 48px}
-h1,h2,.big{font-family:"Lilita One",system-ui,sans-serif;font-weight:400;line-height:1.05;margin:0 0 12px}
-h1{font-size:clamp(40px,11vw,56px)}h2{font-size:30px}
-.card{background:var(--card);border:3px solid var(--ink);border-radius:18px;box-shadow:5px 5px 0 var(--ink);padding:18px;margin:0 0 18px}
-.q{font-family:"Lilita One",system-ui,sans-serif;font-size:clamp(26px,7vw,34px);line-height:1.15}
-.lbl{font-size:14px;color:var(--mute);margin:0 0 6px;font-weight:800}
+h1,h2,.big,.q,.code{font-family:Orbitron,system-ui,sans-serif;font-weight:800;line-height:1.1;margin:0 0 12px}
+h1{font-size:clamp(34px,10vw,50px);color:var(--cyan);text-shadow:0 0 18px rgba(62,240,255,.55)}h2{font-size:22px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 0 0 1px rgba(62,240,255,.05),0 10px 40px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.06);padding:18px;margin:0 0 18px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.q{font-size:clamp(21px,5.6vw,27px);font-weight:600;line-height:1.25}
+.lbl{font-size:13px;color:var(--cyan);margin:0 0 6px;font-weight:700;opacity:.85}
 button,input{font:inherit;font-size:17px}
-button{display:block;width:100%;min-height:52px;border:3px solid var(--ink);border-radius:14px;background:var(--ink);color:#fff;font-weight:800;cursor:pointer;box-shadow:3px 3px 0 rgba(0,0,0,.25);margin:0 0 10px;padding:8px 14px}
-button.alt{background:#fff;color:var(--ink)}
-button.pick{background:#fff;color:var(--ink);text-align:left}
-button.pick[aria-pressed=true]{background:var(--teal);color:#fff}
-button:disabled{opacity:.45;cursor:default}
-button:focus-visible,input:focus-visible{outline:4px solid var(--red);outline-offset:2px}
-input{width:100%;min-height:52px;border:3px solid var(--ink);border-radius:14px;padding:8px 14px;margin:0 0 10px;background:#fff;color:var(--ink)}
+button{display:block;width:100%;min-height:52px;border:1px solid var(--cyan);border-radius:12px;background:linear-gradient(180deg,#3ef0ff,#16b8d6);color:#03121a;font-weight:700;cursor:pointer;box-shadow:0 0 22px rgba(62,240,255,.35);margin:0 0 10px;padding:8px 14px;transition:transform .1s,box-shadow .2s}
+button:active{transform:scale(.98)}
+button.alt,button.pick{background:rgba(62,240,255,.06);color:var(--ink);border-color:var(--line);box-shadow:none}
+button.pick{text-align:left}
+button.pick[aria-pressed=true]{background:rgba(198,255,61,.14);border-color:var(--lime);color:var(--lime);box-shadow:0 0 18px rgba(198,255,61,.3)}
+button:disabled{opacity:.4;cursor:default;box-shadow:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+input{width:100%;min-height:52px;border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin:0 0 10px;background:rgba(0,0,0,.35);color:var(--ink)}
+input::placeholder{color:#5f7487}
 .row{display:flex;gap:10px}.row>*{flex:1}
-.code{font-family:"Lilita One",system-ui,sans-serif;font-size:52px;letter-spacing:6px;line-height:1}
+.code{font-size:46px;letter-spacing:8px;line-height:1;color:var(--lime);text-shadow:0 0 16px rgba(198,255,61,.5)}
 ul{list-style:none;margin:0;padding:0}
-li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:2px dashed #ddd}
+li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid rgba(62,240,255,.12)}
 li:last-child{border:0}
-.tag{font-size:13px;font-weight:800;border-radius:99px;padding:2px 10px;background:#eee;white-space:nowrap}
-.tag.ok{background:var(--teal);color:#fff}.tag.red{background:var(--red);color:#fff}
-.ans{font-weight:800;font-size:19px;text-align:right;overflow-wrap:anywhere}
-.bar{background:var(--red);color:#fff;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-weight:800}
-.top{display:flex;justify-content:space-between;align-items:center;margin:0 0 14px;font-weight:800}
-.imp{background:var(--red);color:#fff}.imp .lbl{color:#ffe3e7}
-.good{background:var(--teal);color:#fff}.good .lbl{color:#d7fff7}
-ol{margin:0;padding-left:22px}ol li{display:list-item;border:0;padding:4px 0}
+.tag{font-size:13px;font-weight:700;border-radius:99px;padding:2px 10px;background:rgba(138,163,184,.15);color:var(--mute);white-space:nowrap;border:1px solid rgba(138,163,184,.25)}
+.tag.ok{background:rgba(198,255,61,.12);color:var(--lime);border-color:var(--lime)}.tag.red{background:rgba(255,59,107,.15);color:var(--red);border-color:var(--red)}
+.ans{font-weight:700;font-size:19px;text-align:right;overflow-wrap:anywhere;color:var(--cyan)}
+.bar{background:rgba(255,59,107,.12);border:1px solid var(--red);color:#ffd0dc;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-weight:700}
+.bar.info{background:rgba(62,240,255,.08);border-color:var(--cyan);color:var(--ink)}
+.top{display:flex;justify-content:space-between;align-items:center;margin:0 0 14px;font:700 13px Orbitron,sans-serif;color:var(--cyan);letter-spacing:1px}
+.imp{border-color:var(--red);box-shadow:0 0 40px rgba(255,59,107,.35)}.imp .lbl,.imp .q{color:var(--red)}
+.good{border-color:var(--lime);box-shadow:0 0 40px rgba(198,255,61,.25)}.good .lbl{color:var(--lime)}
+b{color:var(--cyan)}
+ol{margin:0;padding-left:22px}ol li{display:list-item;border:0;padding:4px 0}ol li::marker{color:var(--cyan);font-family:Orbitron}
 svg{display:block;width:100%;height:auto;margin:0 0 8px}
 small{font-size:14px;color:var(--mute)}
-@media(prefers-reduced-motion:no-preference){.pop{animation:pop .35s ease-out}@keyframes pop{from{transform:scale(.9);opacity:0}}}
+@media(prefers-reduced-motion:no-preference){.pop{animation:pop .4s ease-out}@keyframes pop{from{transform:translateY(8px);opacity:0;filter:blur(4px)}}
+.eye{animation:blink 3s infinite}@keyframes blink{0%,92%,100%{opacity:1}95%{opacity:.2}}
+.scan{animation:scan 3.5s linear infinite}@keyframes scan{from{transform:translateY(0)}to{transform:translateY(140px)}}}
 </style>
 </head>
 <body>
@@ -294,16 +304,16 @@ function send(m){
 }
 
 // ---------- screens ----------
-const art=`<svg viewBox="0 0 400 150" role="img" aria-label="Five cartoon friends; one wears dark glasses and looks suspicious">
-<g stroke="#1b1b1b" stroke-width="4">
-<rect x="14" y="40" width="64" height="100" rx="32" fill="#14a38b"/><rect x="92" y="28" width="64" height="112" rx="32" fill="#fff"/>
-<rect x="170" y="18" width="64" height="122" rx="32" fill="#e8344e"/><rect x="248" y="32" width="64" height="108" rx="32" fill="#3d7fe0"/>
-<rect x="326" y="44" width="64" height="96" rx="32" fill="#ff8a1f"/></g>
-<g fill="#1b1b1b"><circle cx="36" cy="72" r="5"/><circle cx="56" cy="72" r="5"/><circle cx="114" cy="62" r="5"/><circle cx="134" cy="62" r="5"/>
-<circle cx="270" cy="64" r="5"/><circle cx="290" cy="64" r="5"/><circle cx="348" cy="76" r="5"/><circle cx="368" cy="76" r="5"/>
-<rect x="178" y="44" width="48" height="16" rx="6"/></g>
-<g fill="none" stroke="#1b1b1b" stroke-width="4" stroke-linecap="round"><path d="M38 90q8 8 16 0M116 80q8 8 16 0M272 82q8 8 16 0M350 94q8 8 16 0M190 82h22"/></g>
-<text x="232" y="16" font-family="Lilita One,sans-serif" font-size="26" fill="#1b1b1b">?</text></svg>`;
+const art=`<svg viewBox="0 0 400 160" role="img" aria-label="Five glowing robot heads; one has red eyes and is the imposter">
+<defs><filter id="gl"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<g fill="rgba(14,22,38,.9)" stroke-width="2.5" filter="url(#gl)">
+${[[44,'#3ef0ff'],[122,'#3ef0ff'],[200,'#ff3b6b'],[278,'#3ef0ff'],[356,'#3ef0ff']].map(([x,c],i)=>`
+<line x1="${x}" y1="${30+i%2*10}" x2="${x}" y2="${46+i%2*10}" stroke="${c}"/><circle cx="${x}" cy="${27+i%2*10}" r="5" fill="${c}" stroke="none"/>
+<rect x="${x-32}" y="${46+i%2*10}" width="64" height="56" rx="14" stroke="${c}"/>
+<g class="eye" fill="${c}" stroke="none"><rect x="${x-20}" y="${64+i%2*10}" width="14" height="${c==='#ff3b6b'?6:12}" rx="3"/><rect x="${x+6}" y="${64+i%2*10}" width="14" height="${c==='#ff3b6b'?6:12}" rx="3"/></g>
+<path d="M${x-30} ${140}q30-${30-i%2*6} 60 0" stroke="${c}"/>`).join('')}
+</g><rect class="scan" x="0" y="10" width="400" height="2" fill="#c6ff3d" opacity=".35"/>
+<text x="200" y="20" text-anchor="middle" font-family="Orbitron,sans-serif" font-size="16" fill="#ff3b6b">?</text></svg>`;
 
 const nm=id=>V?.players.find(p=>p.id===id)?.name??'?';
 const ansText=v=>V.kind==='who'?nm(v):v;
@@ -347,7 +357,7 @@ function lobby(){
 function answer(){
   const done=V.myAnswer!=null, who=V.kind==='who';
   return `<div class="card pop"><p class="lbl">Your question</p><div class="q">${esc(V.myQ)}</div></div>
-  <div class="card">${done?`<p class="lbl">Locked in</p><p class="big" style="font-size:28px">${esc(ansText(V.myAnswer))}</p><small>Waiting for everyone else.</small>`
+  <div class="card">${done?`<p class="lbl">Locked in</p><p class="big" style="font-size:26px;color:var(--lime)">${esc(ansText(V.myAnswer))}</p><small>Waiting for everyone else.</small>`
   :who?`<p class="lbl">Pick someone</p>${V.players.map(p=>`<button class="pick" data-choose="${esc(p.id)}" aria-pressed="${choice===p.id}">${esc(p.name)}${p.id===myId?' (you)':''}</button>`).join('')}<button id="lock" ${choice?'':'disabled'}>Lock in answer</button>`
   :`<p class="lbl">Your answer (keep it short)</p><input id="txt" maxlength="60" placeholder="Type your answer" autocomplete="off"><button id="lock">Lock in answer</button>`}</div>
   <div class="card">${playerList(true)}${amHost()?'<button class="alt" id="skip">Skip this question</button>':''}</div>`;
@@ -388,7 +398,7 @@ function draw(){
   // keep a half-typed answer and focus across redraws
   const a=document.activeElement, keep=a&&a.id&&a.tagName==='INPUT'?{id:a.id,v:a.value,s:a.selectionStart}:null;
   const txt=document.getElementById('txt')?.value;
-  let h=(err?`<div class="bar">${esc(err)}</div>`:'')+(status?`<div class="bar" style="background:#1b1b1b">${esc(status)}</div>`:'');
+  let h=(err?`<div class="bar">${esc(err)}</div>`:'')+(status?`<div class="bar info">${esc(status)}</div>`:'');
   if(!V)h+=peer?'':home();
   else{
     h+=`<div class="top"><span>Room ${esc(V.code)}</span><span>${V.round?'Round '+V.round:'Lobby'}</span></div>`;
