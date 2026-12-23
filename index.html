@@ -75,7 +75,7 @@ li.hit{color:var(--lime)}
 // Pure game logic: no DOM, no network. Needs Q and GP from questions.js. Tested by test.js.
 const live=S=>S.players.filter(p=>p.on);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
-const TURN_MS=10000, NEXT_MS=10000; // explanation time per player; pause on the result before the next round
+const TURN_MS=10000, NEXT_MS=10000, RANK_NEXT_MS=20000; // Rank It results stay longer: more to compare // explanation time per player; pause on the result before the next round
 const DECKS=['who','creative','numbers'];
 
 function newGame(code,hostId,used){
@@ -110,7 +110,8 @@ function newRound(S){
   Object.assign(S,base,{kind:deck,qCrew:crew,qImp:imp,imp:pick(live(S)).id});
 }
 
-function finish(S,result,now){S.result=result;S.phase='result';S.nextAt=now+NEXT_MS}
+const nextMs=S=>S.kind==='rank'?RANK_NEXT_MS:NEXT_MS;
+function finish(S,result,now){S.result=result;S.phase='result';S.nextAt=now+nextMs(S)}
 
 function tally(S,now){
   const counts={};for(const t of Object.values(S.votes))counts[t]=(counts[t]||0)+1;
@@ -227,7 +228,7 @@ function viewFor(S,id,now=Date.now()){
     result:S.result||null
   };
 }
-if(typeof module!=='undefined')module.exports={Q,GP,RK,newGame,newRound,tally,handle,viewFor,advance,tick,TURN_MS,NEXT_MS};
+if(typeof module!=='undefined')module.exports={RANK_NEXT_MS,Q,GP,RK,newGame,newRound,tally,handle,viewFor,advance,tick,TURN_MS,NEXT_MS};
 </script>
 <script>
 {
@@ -484,7 +485,7 @@ function guess(){
 }
 
 function nextBar(){
-  return `<div class="card turn"><div class="row" style="align-items:center"><p class="lbl" style="margin:0">Next round starts in</p><div id="tick" class="tick">10</div></div>
+  return `<div class="card turn"><div class="row" style="align-items:center"><p class="lbl" style="margin:0">Next round starts in</p><div id="tick" class="tick">${Math.ceil(V.turnLeft/1000)}</div></div>
   <div class="track"><div id="tickbar"></div></div>${amHost()?`${deckPicker()}<button id="start">Next round now</button>`:''}</div>`;
 }
 
@@ -575,7 +576,7 @@ setInterval(()=>{
   const el=document.getElementById('tick');if(!el||!V?.deadline)return;
   const ms=Math.max(0,V.deadline-Date.now());
   el.textContent=Math.ceil(ms/1000);el.classList.toggle('low',ms<=3000);
-  document.getElementById('tickbar').style.width=(ms/(V.phase==='result'?NEXT_MS:TURN_MS)*100)+'%';
+  document.getElementById('tickbar').style.width=(ms/(V.phase==='result'?nextMs(V):TURN_MS)*100)+'%';
 },200);
 
 if(typeof Peer==='undefined')err='Could not load the game engine. Check your internet connection and reload.';
