@@ -48,6 +48,9 @@ b{color:var(--cyan)}
 ol{margin:0;padding-left:22px}ol li{display:list-item;border:0;padding:4px 0}ol li::marker{color:var(--cyan);font-family:Orbitron}
 svg{display:block;width:100%;height:auto;margin:0 0 8px}
 small{font-size:14px;color:var(--mute)}
+.chat{max-height:240px;overflow-y:auto;margin:0 0 10px;padding:4px 2px}
+.msg{margin:0 0 8px;padding:8px 12px;border-radius:12px;background:rgba(62,240,255,.07);border:1px solid rgba(62,240,255,.15);overflow-wrap:anywhere;max-width:88%}
+.msg.mine{margin-left:auto;background:rgba(198,255,61,.1);border-color:rgba(198,255,61,.3)}.msg.mine b{color:var(--lime)}
 @media(prefers-reduced-motion:no-preference){.pop{animation:pop .4s ease-out}@keyframes pop{from{transform:translateY(8px);opacity:0;filter:blur(4px)}}
 .eye{animation:blink 3s infinite}@keyframes blink{0%,92%,100%{opacity:1}95%{opacity:.2}}
 .scan{animation:scan 3.5s linear infinite}@keyframes scan{from{transform:translateY(0)}to{transform:translateY(140px)}}}
@@ -150,7 +153,7 @@ function newRound(S){
   if(!pool.length){S.used[deck]=[];pool=list.map((_,i)=>i)}
   const i=pick(pool);S.used[deck].push(i);
   const [crew,imp]=Math.random()<.5?list[i]:[list[i][1],list[i][0]];
-  Object.assign(S,{phase:'answer',kind:deck,qCrew:crew,qImp:imp,imp:pick(live(S)).id,answers:{},votes:{},result:null,round:S.round+1});
+  Object.assign(S,{phase:'answer',kind:deck,qCrew:crew,qImp:imp,imp:pick(live(S)).id,answers:{},votes:{},chat:[],result:null,round:S.round+1});
 }
 
 function tally(S){
@@ -178,6 +181,10 @@ function handle(S,from,m){
     S.answers[from]=v;advance(S);return true;
   }
   if(m.t==='vote'&&S.phase==='vote'&&has(m.target)&&m.target!==from){S.votes[from]=m.target;advance(S);return true}
+  if(m.t==='chat'&&['discuss','vote'].includes(S.phase)){
+    const text=String(m.text??'').trim().slice(0,140);if(!text)return false;
+    (S.chat||=[]).push({id:from,text});if(S.chat.length>60)S.chat.shift();return true;
+  }
   if(!isHost)return false;
   if(m.t==='deck'&&['who','creative','mix'].includes(m.deck)){S.deck=m.deck;return true}
   if(m.t==='start'&&['lobby','result'].includes(S.phase)&&live(S).length>=2){newRound(S);return true}
@@ -197,6 +204,7 @@ function viewFor(S,id){
     myAnswer:S.answers[id]??null,
     qCrew:open?S.qCrew:null,
     answers:open?S.answers:null,
+    chat:open?(S.chat||[]):[],
     myVote:S.votes[id]??null,
     imp:ph==='result'?S.imp:null,
     qImp:ph==='result'?S.qImp:null,
@@ -370,10 +378,17 @@ function answersCard(voting){
   return `<div class="card">${voting?items:`<ul>${items}</ul>`}</div>`;
 }
 
+function chatBox(){
+  return `<div class="card"><p class="lbl">Chat</p><div id="chatlog" class="chat" aria-live="polite">${V.chat.length?V.chat.map(c=>
+    `<p class="msg${c.id===myId?' mine':''}"><b>${esc(nm(c.id))}</b> ${esc(c.text)}</p>`).join(''):'<small>No messages yet. Defend your answer!</small>'}</div>
+  <div class="row"><input id="chatin" maxlength="140" placeholder="Type a message" autocomplete="off" aria-label="Chat message"><div style="flex:0 0 90px"><button id="chatsend">Send</button></div></div></div>`;
+}
+
 function discuss(){
   return `<div class="card pop good"><p class="lbl">The crew's question was</p><div class="q">${esc(V.qCrew)}</div></div>
   <div class="bar">One of you answered a different question. Take turns explaining your answer!</div>
   ${answersCard(false)}
+  ${chatBox()}
   ${amHost()?'<button id="tovote">Everyone has explained. Vote!</button>':'<div class="card"><p>Explain your answer out loud. The host starts the vote.</p></div>'}`;
 }
 
@@ -381,7 +396,8 @@ function vote(){
   const n=V.players.filter(p=>p.on&&!p.done).length;
   return `<div class="card pop"><p class="lbl">The crew's question was</p><div class="q" style="font-size:24px">${esc(V.qCrew)}</div></div>
   <h2>Who had a different question?</h2>${answersCard(true)}
-  <div class="card"><small>${V.myVote?`You voted for ${esc(nm(V.myVote))}. You can change your vote until everyone has voted. `:'Tap a player to vote. '}Waiting for ${n} more.</small></div>`;
+  <div class="card"><small>${V.myVote?`You voted for ${esc(nm(V.myVote))}. You can change your vote until everyone has voted. `:'Tap a player to vote. '}Waiting for ${n} more.</small></div>
+  ${chatBox()}`;
 }
 
 function result(){
@@ -397,15 +413,18 @@ function result(){
 function draw(){
   // keep a half-typed answer and focus across redraws
   const a=document.activeElement, keep=a&&a.id&&a.tagName==='INPUT'?{id:a.id,v:a.value,s:a.selectionStart}:null;
-  const txt=document.getElementById('txt')?.value;
+  const txt=document.getElementById('txt')?.value, chatDraft=document.getElementById('chatin')?.value;
   let h=(err?`<div class="bar">${esc(err)}</div>`:'')+(status?`<div class="bar info">${esc(status)}</div>`:'');
   if(!V)h+=peer?'':home();
   else{
     h+=`<div class="top"><span>Room ${esc(V.code)}</span><span>${V.round?'Round '+V.round:'Lobby'}</span></div>`;
     h+={lobby,answer,discuss,vote,result}[V.phase]();
   }
+  const screen=V?V.phase+V.round:'';if(screen===draw.last)h=h.replaceAll(' pop','');draw.last=screen; // animate only on a new screen
   app.innerHTML=h;
   const t=document.getElementById('txt');if(t&&txt)t.value=txt;
+  const ci=document.getElementById('chatin');if(ci&&chatDraft&&!keep)ci.value=chatDraft;
+  const log=document.getElementById('chatlog');if(log)log.scrollTop=log.scrollHeight;
   if(keep){const e=document.getElementById(keep.id);if(e){e.value=keep.v;e.focus();try{e.setSelectionRange(keep.s,keep.s)}catch{}}}
 }
 
@@ -431,9 +450,17 @@ app.addEventListener('click',e=>{
     choice=null;send({t:'answer',val:v});return;
   }
   if(b.dataset.vote)return send({t:'vote',target:b.dataset.vote});
+  if(b.id==='chatsend'){
+    const i=document.getElementById('chatin'),t=i.value.trim();if(!t)return;
+    i.value='';i.focus();return send({t:'chat',text:t});
+  }
   if(b.id==='start'||b.id==='tovote'||b.id==='skip')return send({t:b.id});
 });
-app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='txt')document.getElementById('lock')?.click()});
+app.addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;
+  if(e.target.id==='txt')document.getElementById('lock')?.click();
+  if(e.target.id==='chatin'){e.preventDefault();document.getElementById('chatsend')?.click()}
+});
 
 if(typeof Peer==='undefined')err='Could not load the game engine. Check your internet connection and reload.';
 draw();
