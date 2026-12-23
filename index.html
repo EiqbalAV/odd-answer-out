@@ -91,7 +91,8 @@ function newRound(S){
   const base={phase:'answer',answers:{},votes:{},guesses:{},chat:[],result:null,nextAt:null,round:S.round+1};
   if(S.game==='guess'){
     const gp={};
-    for(const p of live(S))gp[p.id]={set:take(S,'guess',GP.length),real:Math.floor(Math.random()*4)};
+    // everyone gets a prompt, even a phone that is briefly offline, so it can still answer when it reconnects
+    for(const p of S.players)gp[p.id]={set:take(S,'guess',GP.length),real:Math.floor(Math.random()*4)};
     return Object.assign(S,base,{kind:'guess',gp});
   }
   const deck=S.deck==='mix'?pick(DECKS):S.deck, list=Q[deck], i=take(S,deck,list.length);
@@ -242,9 +243,18 @@ function fromGuest(c,d){
       if(!['lobby','result'].includes(S.phase))return c.send({t:'err',m:'A round is in progress. Try again in a minute.'});
       p={id,score:0};S.players.push(p);
     }
-    p.name=cleanName(d.name);p.on=true;conns.get(id)?.close();conns.set(id,c);push();return;
+    // swap in the new connection before closing the old one, or the old one's close handler marks this player offline
+    const old=conns.get(id);conns.set(id,c);if(old&&old!==c)old.close();
+    p.name=cleanName(d.name);p.on=true;push();return;
   }
-  for(const [id,x] of conns)if(x===c){if(handle(S,id,d))push();return}
+  let id=null;for(const [k,x] of conns)if(x===c)id=k;
+  if(!id)return c.send({t:'hello?'}); // host lost track of this phone: ask it to introduce itself again
+  if(d.t==='ping'){
+    c.send({t:'pong'});
+    const p=S.players.find(p=>p.id===id);if(p&&!p.on){p.on=true;push()} // it's clearly here
+    return;
+  }
+  if(handle(S,id,d))push();
 }
 function push(){
   for(const p of S.players){
@@ -274,12 +284,15 @@ function startGuest(c){
 function connect(){
   if(!peer||peer.destroyed)return;
   conn=peer.connect(PFX+code,{reliable:true});
-  conn.on('open',()=>{tries=0;status='';conn.send({t:'hello',id:myId,name});try{sessionStorage.setItem('oaoIn',code)}catch{}});
+  conn.on('open',()=>{tries=0;status='';heard=Date.now();conn.send({t:'hello',id:myId,name});try{sessionStorage.setItem('oaoIn',code)}catch{}});
+  const c=conn;
   conn.on('data',d=>{
+    heard=Date.now();
+    if(d?.t==='hello?')c.send({t:'hello',id:myId,name});
     if(d?.t==='view'){V=d.v;draw()}
     if(d?.t==='err'){err=d.m;V=null;status='';peer.destroy();peer=null;draw()}
   });
-  conn.on('close',retry);
+  conn.on('close',()=>{if(c===conn)retry()}); // ignore old connections we replaced on purpose
 }
 function retry(){
   if(!peer||peer.destroyed||conn?.open)return;
@@ -287,6 +300,13 @@ function retry(){
   status='Reconnecting…';draw();
   clearTimeout(retry.t);retry.t=setTimeout(connect,2000);
 }
+// check in with the host every 4 s; a connection that has gone silent for 15 s is replaced
+let heard=0;
+setInterval(()=>{
+  if(isHost||!peer||peer.destroyed||!conn)return;
+  if(conn.open&&Date.now()-heard<15000){conn.send({t:'ping'});return}
+  if(heard&&Date.now()-heard>=15000){heard=0;const old=conn;conn=null;old.close();tries=0;status='Reconnecting…';draw();connect()}
+},4000);
 document.addEventListener('visibilitychange',()=>{
   if(document.hidden||!peer||peer.destroyed)return;
   if(peer.disconnected)peer.reconnect();
@@ -446,7 +466,7 @@ function draw(){
     h+={lobby,answer,discuss,vote,guess,result}[V.phase]();
   }
   if(V&&V!==draw.v){draw.v=V;V.deadline=V.turnLeft==null?null:Date.now()+V.turnLeft}
-  const screen=V?V.phase+V.round:'';if(screen===draw.last)h=h.replaceAll(' pop','');draw.last=screen; // animate only on a new screen
+  const screen=V?V.phase+V.round:'';if(screen===draw.last)h=h.replace(/(class="[^"]*)\bpop\b/g,'$1');draw.last=screen; // animate only on a new screen
   app.innerHTML=h;
   const t=document.getElementById('txt');if(t&&txt)t.value=txt;
   const ci=document.getElementById('chatin');if(ci&&chatDraft&&!keep)ci.value=chatDraft;
