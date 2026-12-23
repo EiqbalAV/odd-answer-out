@@ -54,6 +54,10 @@ small{font-size:14px;color:var(--mute)}
 .track{height:6px;border-radius:3px;background:rgba(62,240,255,.12);margin:12px 0 10px;overflow:hidden}
 #tickbar{height:100%;width:100%;background:linear-gradient(90deg,var(--lime),var(--cyan));transition:width .2s linear}
 li.now{background:rgba(62,240,255,.08);border-radius:10px;padding-inline:10px}li.now span:first-child::before{content:"▶ ";color:var(--lime)}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 8px}.grid3 button{font-size:15px;padding:6px 8px;text-align:center}
+button.rk{display:flex;align-items:center;gap:12px}
+.num{flex:0 0 30px;height:30px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font:800 15px Orbitron,sans-serif;color:var(--lime)}
+li.hit{color:var(--lime)}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
 .chat{max-height:240px;overflow-y:auto;margin:0 0 10px;padding:4px 2px}
 .msg{margin:0 0 8px;padding:8px 12px;border-radius:12px;background:rgba(62,240,255,.07);border:1px solid rgba(62,240,255,.15);overflow-wrap:anywhere;max-width:88%}
@@ -76,7 +80,7 @@ const DECKS=['who','creative','numbers'];
 
 function newGame(code,hostId,used){
   return{code,hostId,game:'odd',phase:'lobby',deck:'who',round:0,players:[],answers:{},votes:{},
-    used:Object.assign({who:[],creative:[],numbers:[],guess:[]},used)};
+    used:Object.assign({who:[],creative:[],numbers:[],guess:[],rank:[]},used)};
 }
 
 // Random question index from `deck` not played before; starts over once the whole deck is used.
@@ -94,6 +98,12 @@ function newRound(S){
     // everyone gets a prompt, even a phone that is briefly offline, so it can still answer when it reconnects
     for(const p of S.players)gp[p.id]={set:take(S,'guess',GP.length),real:Math.floor(Math.random()*4)};
     return Object.assign(S,base,{kind:'guess',gp});
+  }
+  if(S.game==='rank'){
+    // the Ranker role moves to the next connected player each round
+    const n=S.players.length, last=S.players.findIndex(p=>p.id===S.ranker);
+    let ranker=null;for(let k=1;k<=n&&!ranker;k++){const p=S.players[(last+k+n)%n];if(p.on)ranker=p.id}
+    return Object.assign(S,base,{kind:'rank',topic:take(S,'rank',RK.length),ranker});
   }
   const deck=S.deck==='mix'?pick(DECKS):S.deck, list=Q[deck], i=take(S,deck,list.length);
   const [crew,imp]=Math.random()<.5?list[i]:[list[i][1],list[i][0]];
@@ -121,6 +131,18 @@ function scoreGuesses(S,now){
   finish(S,{right},now);
 }
 
+// Rank It: +1 per item in the same spot as the Ranker; the Ranker gets +1 per friend with 3 or more right.
+function scoreRank(S,now){
+  const real=S.answers[S.ranker]||null, hits={}, ranker=S.players.find(p=>p.id===S.ranker);
+  if(real)for(const g of Object.keys(S.answers)){
+    if(g===S.ranker)continue;
+    hits[g]=real.filter((x,i)=>S.answers[g][i]===x).length;
+    S.players.find(p=>p.id===g).score+=hits[g];
+    if(hits[g]>=3&&ranker)ranker.score++;
+  }
+  finish(S,{hits,real},now);
+}
+
 const guessTargets=(S,id)=>Object.keys(S.answers).filter(t=>t!==id);
 const guessedAll=(S,id)=>guessTargets(S,id).every(t=>t in (S.guesses[id]||{}));
 
@@ -129,6 +151,7 @@ function advance(S,now=Date.now()){
   const ids=live(S).map(p=>p.id);
   if(S.phase==='answer'&&ids.every(id=>id in S.answers)){
     if(S.kind==='guess')S.phase='guess';
+    else if(S.kind==='rank')scoreRank(S,now);
     else Object.assign(S,{phase:'discuss',order:Object.keys(S.answers),turn:0,turnEnds:now+TURN_MS});
   }
   if(S.phase==='vote'&&ids.every(id=>id in S.votes))tally(S,now);
@@ -150,6 +173,11 @@ function tick(S,now=Date.now()){
 function handle(S,from,m){
   const p=S.players.find(x=>x.id===from);if(!p||!m)return false;
   const isHost=from===S.hostId, has=id=>S.players.some(x=>x.id===id);
+  if(m.t==='answer'&&S.phase==='answer'&&S.kind==='rank'){
+    const v=m.val;
+    if(!Array.isArray(v)||v.length!==5||new Set(v).size!==5||!v.every(x=>[0,1,2,3,4].includes(x)))return false;
+    S.answers[from]=[...v];advance(S);return true;
+  }
   if(m.t==='answer'&&S.phase==='answer'){
     const v=String(m.val??'').trim().slice(0,60);
     if(!v||(S.kind==='who'&&!has(v))||(S.kind==='guess'&&!S.gp[from]))return false;
@@ -165,7 +193,7 @@ function handle(S,from,m){
   }
   if(!isHost)return false;
   const between=['lobby','result'].includes(S.phase);
-  if(m.t==='game'&&between&&['odd','guess'].includes(m.game)){S.game=m.game;return true}
+  if(m.t==='game'&&between&&['odd','guess','rank'].includes(m.game)){S.game=m.game;return true}
   if(m.t==='deck'&&[...DECKS,'mix'].includes(m.deck)){S.deck=m.deck;return true}
   if(m.t==='start'&&between&&live(S).length>=2){newRound(S);return true}
   if(m.t==='tovote'&&S.phase==='discuss'){S.phase='vote';return true}
@@ -175,14 +203,15 @@ function handle(S,from,m){
 
 // What one player may see. Secrets (imposter, real prompts) stay hidden until the result.
 function viewFor(S,id,now=Date.now()){
-  const ph=S.phase, open=['discuss','vote','result'].includes(ph), g=S.kind==='guess';
+  const ph=S.phase, open=['discuss','vote','result'].includes(ph), g=S.kind==='guess', rk=S.kind==='rank', odd=!g&&!rk;
   return{
     code:S.code,phase:ph,round:S.round,game:S.game,deck:S.deck,kind:S.kind,me:id,host:S.hostId,
     players:S.players.map(p=>({id:p.id,name:p.name,score:p.score,on:p.on,
       done:ph==='answer'?p.id in S.answers:ph==='vote'?p.id in S.votes:ph==='guess'?guessedAll(S,p.id):false})),
-    myQ:ph!=='answer'?null:g?(S.gp[id]?GP[S.gp[id].set][S.gp[id].real]:null):(id===S.imp?S.qImp:S.qCrew),
+    topic:rk?RK[S.topic]:null, ranker:rk?S.ranker:null,
+    myQ:ph!=='answer'||rk?null:g?(S.gp[id]?GP[S.gp[id].set][S.gp[id].real]:null):(id===S.imp?S.qImp:S.qCrew),
     myAnswer:S.answers[id]??null,
-    qCrew:open&&!g?S.qCrew:null,
+    qCrew:open&&odd?S.qCrew:null,
     answers:open&&!g?S.answers:null,
     cards:g&&(ph==='guess'||ph==='result')?Object.keys(S.answers).map(t=>({id:t,answer:S.answers[t],options:GP[S.gp[t].set],
       real:ph==='result'||t===id?S.gp[t].real:null,right:ph==='result'?S.result.right[t]:null})):null,
@@ -193,12 +222,12 @@ function viewFor(S,id,now=Date.now()){
     turnLeft:ph==='discuss'?Math.max(0,S.turnEnds-now):ph==='result'&&S.nextAt?Math.max(0,S.nextAt-now):null,
     turnNo:(S.turn??0)+1,turns:S.order?.length??0,
     myVote:S.votes[id]??null,
-    imp:ph==='result'&&!g?S.imp:null,
-    qImp:ph==='result'&&!g?S.qImp:null,
+    imp:ph==='result'&&odd?S.imp:null,
+    qImp:ph==='result'&&odd?S.qImp:null,
     result:S.result||null
   };
 }
-if(typeof module!=='undefined')module.exports={Q,GP,newGame,newRound,tally,handle,viewFor,advance,tick,TURN_MS,NEXT_MS};
+if(typeof module!=='undefined')module.exports={Q,GP,RK,newGame,newRound,tally,handle,viewFor,advance,tick,TURN_MS,NEXT_MS};
 </script>
 <script>
 {
@@ -347,6 +376,10 @@ function home(){
   <li>Everyone gets the same question, except one secret imposter, who gets a different one. Even the imposter doesn't know they're the imposter.</li>
   <li>Everyone answers in secret.</li><li>The real question is revealed. Each player gets 10 seconds to explain, then everyone votes for who had the other question.</li>
   </ol><small>Catch the imposter and the crew get +1 each. If the imposter gets away with it, they get +2.</small></div>
+  <div class="card"><h2>Game 3 · Rank It</h2><ol>
+  <li>Each round one player is the Ranker. Everyone sees the same topic with 5 things, like "Best pizza toppings".</li>
+  <li>The Ranker ranks them honestly. Everyone else ranks them the way they think the Ranker will.</li>
+  </ol><small>+1 for every item in the same spot as the Ranker. The Ranker gets +1 for each friend who gets 3 or more right.</small></div>
   <div class="card"><h2>Game 2 · Guess the Prompt</h2><ol>
   <li>Everyone gets their own secret prompt and answers it.</li>
   <li>For each friend's answer you see 4 prompts. Pick the one you think they really got.</li>
@@ -359,9 +392,9 @@ function playerList(showDone){
 }
 
 function deckPicker(){
-  const g=[['odd','Odd Answer Out'],['guess','Guess the Prompt']];
+  const g=[['odd','Odd Answer Out'],['guess','Guess the Prompt'],['rank','Rank It']];
   const d=[['who','Who in this group'],['creative','Creative'],['numbers','Numbers'],['mix','Mix']];
-  return `<p class="lbl">Game</p><div class="row">${g.map(([k,l])=>`<button class="pick" data-game="${k}" aria-pressed="${V.game===k}">${l}</button>`).join('')}</div>
+  return `<p class="lbl">Game</p><div class="grid3">${g.map(([k,l])=>`<button class="pick" data-game="${k}" aria-pressed="${V.game===k}">${l}</button>`).join('')}</div>
   ${V.game==='odd'?`<p class="lbl">Question pack</p><div class="grid2">${d.map(([k,l])=>`<button class="pick" data-deck="${k}" aria-pressed="${V.deck===k}">${l}</button>`).join('')}</div>`:''}`;
 }
 
@@ -375,7 +408,29 @@ function lobby(){
   :`<div class="card"><p>Waiting for the host to start…</p></div>`}`;
 }
 
+let order=[], orderRound=-1; // my tap order in Rank It, kept on this phone until I lock it in
+function rankScreen(){
+  if(orderRound!==V.round){order=[];orderRound=V.round}
+  const [title,items]=V.topic, me=V.ranker===myId, rn=esc(nm(V.ranker));
+  const head=`<div class="card pop ${me?'good':''}"><p class="lbl">${me?"You're the Ranker!":'Guess how '+rn+' ranks these'}</p><div class="q">${esc(title)}</div>
+  <p style="margin:10px 0 0"><small>${me?'Rank them honestly, 1 = top. Your friends are trying to guess your order!':'Tap them in the order you think '+rn+' will pick, 1 = top.'}</small></p></div>`;
+  if(V.myAnswer!=null)return head+`<div class="card"><p class="lbl">Locked in</p><ol>${V.myAnswer.map(i=>`<li>${esc(items[i])}</li>`).join('')}</ol></div><div class="card">${playerList(true)}</div>`;
+  return head+`<div class="card">${items.map((it,i)=>{const n=order.indexOf(i);return `<button class="pick rk" data-rk="${i}" aria-pressed="${n>=0}"><span class="num">${n>=0?n+1:''}</span>${esc(it)}</button>`}).join('')}
+  <div class="row"><button class="alt" id="rkreset" ${order.length?'':'disabled'}>Reset</button><button id="rklock" ${order.length===5?'':'disabled'}>Lock in</button></div></div>
+  <div class="card">${playerList(true)}${amHost()?'<button class="alt" id="skip">Skip this topic</button>':''}</div>`;
+}
+
+function rankResult(){
+  const [title,items]=V.topic, r=V.result, real=r.real, rn=esc(nm(V.ranker));
+  if(!real)return `<div class="card pop imp"><div class="q">${rn} left before ranking. No points this round.</div></div>${scores()}${nextBar()}`;
+  const guessers=Object.keys(V.answers).filter(id=>id!==V.ranker);
+  return `<div class="card pop good"><p class="lbl">${rn}'s real ranking</p><div class="q" style="font-size:20px">${esc(title)}</div><ol>${real.map(i=>`<li>${esc(items[i])}</li>`).join('')}</ol></div>
+  ${guessers.map(g=>`<div class="card"><p class="lbl">${esc(nm(g))} guessed · ${r.hits[g]} of 5 right</p><ol>${V.answers[g].map((i,k)=>`<li class="${real[k]===i?'hit':''}">${esc(items[i])}${real[k]===i?' ✓':''}</li>`).join('')}</ol></div>`).join('')}
+  ${scores()}${nextBar()}`;
+}
+
 function answer(){
+  if(V.kind==='rank')return rankScreen();
   const done=V.myAnswer!=null, who=V.kind==='who';
   const g=V.kind==='guess';
   return `<div class="card pop"><p class="lbl">${g?'Your secret prompt':'Your question'}</p><div class="q">${esc(V.myQ)}</div>
@@ -447,6 +502,7 @@ function guessResult(){
 
 function result(){
   if(V.kind==='guess')return guessResult();
+  if(V.kind==='rank')return rankResult();
   const r=V.result, c=r.counts;
   return `<div class="card pop ${r.caught?'good':'imp'}"><p class="lbl">${r.caught?'Caught!':'Got away with it!'}</p>
   <div class="q">${esc(nm(V.imp))} was the imposter</div>
@@ -491,6 +547,9 @@ app.addEventListener('click',e=>{
   }
   if(b.dataset.deck)return send({t:'deck',deck:b.dataset.deck});
   if(b.dataset.game)return send({t:'game',game:b.dataset.game});
+  if(b.dataset.rk){const i=+b.dataset.rk,n=order.indexOf(i);order=n>=0?order.slice(0,n):[...order,i];return draw()} // tapping a picked item un-picks it and those after
+  if(b.id==='rkreset'){order=[];return draw()}
+  if(b.id==='rklock')return send({t:'answer',val:order});
   if(b.dataset.g)return send({t:'guess',target:b.dataset.g,opt:+b.dataset.o});
   if(b.dataset.choose){choice=b.dataset.choose;return draw()}
   if(b.id==='lock'){
