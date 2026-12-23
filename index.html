@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Odd Answer Out</title>
+<meta name="description" content="A party game for 2 to 5 friends on their phones. Everyone gets the same question except the secret imposter. Answer in secret, explain, then vote out the odd one.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ffcf3f;--ink:#1b1b1b;--card:#fff;--red:#e8344e;--teal:#14a38b;--mute:#5b5238}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:600 17px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+main{max-width:560px;margin:0 auto;padding:16px 16px 48px}
+h1,h2,.big{font-family:"Lilita One",system-ui,sans-serif;font-weight:400;line-height:1.05;margin:0 0 12px}
+h1{font-size:clamp(40px,11vw,56px)}h2{font-size:30px}
+.card{background:var(--card);border:3px solid var(--ink);border-radius:18px;box-shadow:5px 5px 0 var(--ink);padding:18px;margin:0 0 18px}
+.q{font-family:"Lilita One",system-ui,sans-serif;font-size:clamp(26px,7vw,34px);line-height:1.15}
+.lbl{font-size:14px;color:var(--mute);margin:0 0 6px;font-weight:800}
+button,input{font:inherit;font-size:17px}
+button{display:block;width:100%;min-height:52px;border:3px solid var(--ink);border-radius:14px;background:var(--ink);color:#fff;font-weight:800;cursor:pointer;box-shadow:3px 3px 0 rgba(0,0,0,.25);margin:0 0 10px;padding:8px 14px}
+button.alt{background:#fff;color:var(--ink)}
+button.pick{background:#fff;color:var(--ink);text-align:left}
+button.pick[aria-pressed=true]{background:var(--teal);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:4px solid var(--red);outline-offset:2px}
+input{width:100%;min-height:52px;border:3px solid var(--ink);border-radius:14px;padding:8px 14px;margin:0 0 10px;background:#fff;color:var(--ink)}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.code{font-family:"Lilita One",system-ui,sans-serif;font-size:52px;letter-spacing:6px;line-height:1}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:2px dashed #ddd}
+li:last-child{border:0}
+.tag{font-size:13px;font-weight:800;border-radius:99px;padding:2px 10px;background:#eee;white-space:nowrap}
+.tag.ok{background:var(--teal);color:#fff}.tag.red{background:var(--red);color:#fff}
+.ans{font-weight:800;font-size:19px;text-align:right;overflow-wrap:anywhere}
+.bar{background:var(--red);color:#fff;border-radius:12px;padding:10px 14px;margin:0 0 14px;font-weight:800}
+.top{display:flex;justify-content:space-between;align-items:center;margin:0 0 14px;font-weight:800}
+.imp{background:var(--red);color:#fff}.imp .lbl{color:#ffe3e7}
+.good{background:var(--teal);color:#fff}.good .lbl{color:#d7fff7}
+ol{margin:0;padding-left:22px}ol li{display:list-item;border:0;padding:4px 0}
+svg{display:block;width:100%;height:auto;margin:0 0 8px}
+small{font-size:14px;color:var(--mute)}
+@media(prefers-reduced-motion:no-preference){.pop{animation:pop .35s ease-out}@keyframes pop{from{transform:scale(.9);opacity:0}}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script id="logic">
+// Pure game logic: no DOM, no network. Tested by test.js.
+const Q={
+who:[
+["Who's most likely to become famous?","Who's most likely to go viral for something embarrassing?"],
+["Who's most likely to become a millionaire?","Who's most likely to spend their whole salary in one weekend?"],
+["Who would survive the longest in a zombie apocalypse?","Who would be the first to die in a horror movie?"],
+["Who takes the longest to reply to a text?","Who sends the most voice notes?"],
+["Who's most likely to cry during a movie?","Who's most likely to fall asleep during a movie?"],
+["Who's most likely to get lost even with Google Maps?","Who's most likely to miss their flight?"],
+["Who's the best cook in this group?","Who would burn water if they tried to cook?"],
+["Who's most likely to forget a friend's birthday?","Who's most likely to plan a surprise party?"],
+["Who would win a reality dating show?","Who would get kicked off a reality show first?"],
+["Who's most likely to become a teacher?","Who's most likely to become a politician?"],
+["Who has the best taste in music?","Who has the most embarrassing playlist?"],
+["Who's most likely to adopt five cats?","Who's most likely to own a weird pet like a snake?"],
+["Who's most likely to talk their way out of a speeding ticket?","Who's most likely to get a speeding ticket?"],
+["Who spends the most time on their phone?","Who's most likely to scroll TikTok until 3am?"],
+["Who's most likely to start their own business?","Who's most likely to fall for a get-rich-quick scheme?"],
+["Who's the most dramatic person here?","Who would win an Oscar for acting?"],
+["Who's most likely to be late to their own wedding?","Who's always the last one to arrive?"],
+["Who would be the best parent?","Who would be the fun uncle or aunt that spoils the kids?"],
+["Who's most likely to move to another country?","Who's most likely to never leave their hometown?"],
+["Who's most likely to eat food that fell on the floor?","Who's most likely to eat something expired without checking?"],
+["Who gives the best advice?","Who's the first person you'd call in an emergency?"],
+["Who's most likely to crack their phone screen this year?","Who's most likely to lose their keys?"],
+["Who would be the best detective?","Who would be the best spy?"],
+["Who's most likely to secretly be a superhero?","Who's most likely to secretly be a villain?"],
+["Who would survive alone on a desert island?","Who would get rescued first because they'd complain the loudest?"],
+["Who has the most embarrassing search history?","Who has the most embarrassing photos on their phone?"],
+["Who's most likely to start drama in the group chat?","Who's most likely to leave the group chat on read?"],
+["Who's most likely to become a gym influencer?","Who's most likely to buy a gym membership and never go?"],
+["Who's the biggest foodie here?","Who's the pickiest eater here?"],
+["Who's most likely to sing karaoke without being asked?","Who's most likely to dance on a table?"],
+["Who would win a rap battle?","Who would win a debate?"],
+["Who's most likely to laugh at the wrong moment?","Who's most likely to say something awkward at a serious event?"],
+["Who's most likely to become a meme?","Who's most likely to write a bestselling book?"],
+["Who's the worst at keeping secrets?","Who knows everyone's gossip?"],
+["Who's most likely to win the lottery and lose the ticket?","Who's most likely to win a TV game show?"],
+["Who would be the best travel buddy?","Who would plan the whole trip in a spreadsheet?"],
+["Who's most likely to fall asleep anywhere?","Who's the hardest to wake up?"],
+["Who's most likely to get a tattoo they regret?","Who's most likely to dye their hair a crazy colour?"],
+["Who's most likely to cry when they're hungry?","Who gets the most hangry?"],
+["Who's the most competitive at board games?","Who's most likely to flip the table when they lose?"],
+["Who would be the best president?","Who would be the worst boss?"],
+["Who's most likely to talk to animals like they're people?","Who's most likely to talk to themselves out loud?"],
+["Who's most likely to get married first?","Who's most likely to stay single forever by choice?"],
+["Who's most likely to forget why they walked into a room?","Who's most likely to put the milk in the cupboard?"],
+["Who has the best laugh?","Who has the most contagious laugh?"],
+["Who's most likely to become a YouTuber?","Who's most likely to start a podcast nobody listens to?"],
+["Who's most likely to buy something just because it's on sale?","Who's most likely to have 50 tabs open right now?"],
+["Who would make the best movie villain?","Who would be the main character in a movie about this group?"],
+["Who's most likely to believe a conspiracy theory?","Who's most likely to believe their horoscope?"],
+["Who would last the longest without their phone?","Who would last the longest without coffee?"]
+],
+creative:[
+["How many hours could you survive without your phone?","How many hours of sleep do you need to feel human?"],
+["Name a food you'd bring to a picnic.","Name a food you'd eat at 3am."],
+["What's the best superpower to have?","What's a skill you wish you had?"],
+["If you were an animal, which would you be?","What animal would you never want as a pet?"],
+["What would you name your boat?","What would you name your pet goldfish?"],
+["How much money would it take for you to shave your head?","How much would you pay for the perfect pizza?"],
+["What's the worst gift you could give someone?","What's a gift you'd secretly regift?"],
+["Where would you go on your dream holiday?","Where would you hide if you were on the run?"],
+["What's the first thing you'd buy if you won the lottery?","What's the first thing you'd grab in a fire?"],
+["What's the best pizza topping?","What's something you'd put on toast?"],
+["Describe your perfect weekend in 3 words.","Describe your Monday mornings in 3 words."],
+["What song should play when you walk into a room?","What song gets stuck in your head the most?"],
+["What job would you be terrible at?","What job would you happily do for free?"],
+["What's the most useless invention you can imagine?","What invention would make your life easier?"],
+["What's a weird thing to say on a first date?","What's a weird thing to say at a job interview?"],
+["At what age would you retire if you could?","At what age do people become real adults?"],
+["What would your wrestler name be?","What would your rapper name be?"],
+["How many days could you survive in the jungle?","How many days could you go without showering?"],
+["What's the worst smell in the world?","What's the best smell in the world?"],
+["Which celebrity would you want as your best friend?","Which celebrity would you swap lives with for a day?"],
+["What would you do with one free hour every day?","What's the first thing you do when you wake up?"],
+["What's the scariest thing in the ocean?","What's something you'd find in a haunted house?"],
+["If you opened a restaurant, what would it serve?","What's your go-to snack?"],
+["What's a movie you could watch 100 times?","What's the first movie you remember watching?"],
+["If your life were a movie, what genre would it be?","What movie genre do you hate the most?"]
+]};
+
+const live=S=>S.players.filter(p=>p.on);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+
+function newGame(code,hostId){return{code,hostId,phase:'lobby',deck:'who',round:0,players:[],used:{who:[],creative:[]},answers:{},votes:{}}}
+
+function newRound(S){
+  const deck=S.deck==='mix'?pick(['who','creative']):S.deck, list=Q[deck];
+  let pool=list.map((_,i)=>i).filter(i=>!S.used[deck].includes(i));
+  if(!pool.length){S.used[deck]=[];pool=list.map((_,i)=>i)}
+  const i=pick(pool);S.used[deck].push(i);
+  const [crew,imp]=Math.random()<.5?list[i]:[list[i][1],list[i][0]];
+  Object.assign(S,{phase:'answer',kind:deck,qCrew:crew,qImp:imp,imp:pick(live(S)).id,answers:{},votes:{},result:null,round:S.round+1});
+}
+
+function tally(S){
+  const counts={};for(const t of Object.values(S.votes))counts[t]=(counts[t]||0)+1;
+  const max=Math.max(0,...Object.values(counts)), top=Object.keys(counts).filter(k=>counts[k]===max);
+  const caught=top.length===1&&top[0]===S.imp;
+  for(const p of S.players){if(caught?p.id!==S.imp:p.id===S.imp)p.score+=caught?1:2}
+  S.result={counts,caught};S.phase='result';
+}
+
+// Move on when every connected player has acted. Called after any answer, vote or disconnect.
+function advance(S){
+  const ids=live(S).map(p=>p.id);
+  if(S.phase==='answer'&&ids.every(id=>id in S.answers))S.phase='discuss';
+  if(S.phase==='vote'&&ids.every(id=>id in S.votes))tally(S);
+}
+
+// Apply one message from player `from`. Returns true if state changed.
+function handle(S,from,m){
+  const p=S.players.find(x=>x.id===from);if(!p||!m)return false;
+  const isHost=from===S.hostId, has=id=>S.players.some(x=>x.id===id);
+  if(m.t==='answer'&&S.phase==='answer'){
+    const v=String(m.val??'').trim().slice(0,60);
+    if(!v||(S.kind==='who'&&!has(v)))return false;
+    S.answers[from]=v;advance(S);return true;
+  }
+  if(m.t==='vote'&&S.phase==='vote'&&has(m.target)&&m.target!==from){S.votes[from]=m.target;advance(S);return true}
+  if(!isHost)return false;
+  if(m.t==='deck'&&['who','creative','mix'].includes(m.deck)){S.deck=m.deck;return true}
+  if(m.t==='start'&&['lobby','result'].includes(S.phase)&&live(S).length>=2){newRound(S);return true}
+  if(m.t==='tovote'&&S.phase==='discuss'){S.phase='vote';return true}
+  if(m.t==='skip'&&S.phase==='answer'){S.round--;newRound(S);return true}
+  return false;
+}
+
+// What one player may see. The imposter's identity and question stay hidden until the result.
+function viewFor(S,id){
+  const ph=S.phase, open=['discuss','vote','result'].includes(ph);
+  return{
+    code:S.code,phase:ph,round:S.round,deck:S.deck,kind:S.kind,me:id,host:S.hostId,
+    players:S.players.map(p=>({id:p.id,name:p.name,score:p.score,on:p.on,
+      done:ph==='answer'?p.id in S.answers:ph==='vote'?p.id in S.votes:false})),
+    myQ:ph==='answer'?(id===S.imp?S.qImp:S.qCrew):null,
+    myAnswer:S.answers[id]??null,
+    qCrew:open?S.qCrew:null,
+    answers:open?S.answers:null,
+    myVote:S.votes[id]??null,
+    imp:ph==='result'?S.imp:null,
+    qImp:ph==='result'?S.qImp:null,
+    result:S.result||null
+  };
+}
+if(typeof module!=='undefined')module.exports={Q,newGame,newRound,tally,handle,viewFor,advance};
+</script>
+<script>
+{
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const PFX='oddanswerout-v1-', MAX=5;
+const myId=store.get('oaoId')||(()=>{const v=Math.random().toString(36).slice(2,12);store.set('oaoId',v);return v})();
+let name=store.get('oaoName')||'', peer=null, conn=null, S=null, V=null, isHost=false, code='', err='', status='', tries=0, choice=null;
+const conns=new Map(); // host only: player id -> DataConnection
+const urlCode=(new URLSearchParams(location.search).get('r')||'').toUpperCase().replace(/[^A-Z]/g,'').slice(0,5);
+const cleanName=n=>String(n||'').trim().slice(0,16)||'Player';
+const link=()=>location.origin+location.pathname+'?r='+code;
+
+// ---------- host ----------
+function startHost(){
+  isHost=true;code=Array.from({length:5},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.floor(Math.random()*24)]).join('');
+  status='Creating room…';draw();
+  peer=new Peer(PFX+code);
+  peer.on('open',()=>{
+    if(!S){S=newGame(code,myId);S.players.push({id:myId,name,score:0,on:true})}
+    status='';history.replaceState(null,'','?r='+code);push();
+  });
+  peer.on('connection',c=>{
+    c.on('data',d=>fromGuest(c,d));
+    c.on('close',()=>{for(const [id,x] of conns)if(x===c){conns.delete(id);const p=S.players.find(p=>p.id===id);if(p)p.on=false;advance(S);push()}});
+  });
+  peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
+  peer.on('error',e=>{
+    if(e.type==='unavailable-id'&&!S){peer.destroy();startHost();return}
+    if(e.type==='peer-unavailable')return;
+    status='Connection problem ('+e.type+'). Keep this tab open.';draw();
+  });
+}
+function fromGuest(c,d){
+  if(!d||typeof d!=='object')return;
+  if(d.t==='hello'){
+    const id=String(d.id||'').slice(0,20);if(!id)return;
+    let p=S.players.find(p=>p.id===id);
+    if(!p){
+      if(S.players.length>=MAX)return c.send({t:'err',m:'This room is full (5 players max).'});
+      if(!['lobby','result'].includes(S.phase))return c.send({t:'err',m:'A round is in progress. Try again in a minute.'});
+      p={id,score:0};S.players.push(p);
+    }
+    p.name=cleanName(d.name);p.on=true;conns.get(id)?.close();conns.set(id,c);push();return;
+  }
+  for(const [id,x] of conns)if(x===c){if(handle(S,id,d))push();return}
+}
+function push(){
+  for(const p of S.players){
+    if(p.id===myId)V=viewFor(S,myId);
+    else{const c=conns.get(p.id);if(c&&c.open)c.send({t:'view',v:viewFor(S,p.id)})}
+  }
+  draw();
+}
+
+// ---------- guest ----------
+// shortcut: the host's phone is the server, so if the host closes the page the room ends; a hosted backend would fix that.
+function startGuest(c){
+  isHost=false;code=c;status='Joining room '+code+'…';draw();
+  peer=new Peer();
+  peer.on('open',connect);
+  peer.on('disconnected',()=>{if(!peer.destroyed)peer.reconnect()});
+  peer.on('error',e=>{
+    if(e.type==='peer-unavailable'){
+      if(!V){status='';err='Room '+code+' was not found. Check the code, or ask the host to keep their page open.';peer.destroy();peer=null;draw()}
+      else retry();
+      return;
+    }
+    status='Connection problem ('+e.type+'). Retrying…';draw();retry();
+  });
+}
+function connect(){
+  if(!peer||peer.destroyed)return;
+  conn=peer.connect(PFX+code,{reliable:true});
+  conn.on('open',()=>{tries=0;status='';conn.send({t:'hello',id:myId,name});try{sessionStorage.setItem('oaoIn',code)}catch{}});
+  conn.on('data',d=>{
+    if(d?.t==='view'){V=d.v;draw()}
+    if(d?.t==='err'){err=d.m;V=null;status='';peer.destroy();peer=null;draw()}
+  });
+  conn.on('close',retry);
+}
+function retry(){
+  if(!peer||peer.destroyed||conn?.open)return;
+  if(++tries>20){status='Lost the host. They may have closed the game.';draw();return}
+  status='Reconnecting…';draw();
+  clearTimeout(retry.t);retry.t=setTimeout(connect,2000);
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.hidden||!peer||peer.destroyed)return;
+  if(peer.disconnected)peer.reconnect();
+  if(!isHost&&!conn?.open){tries=0;connect()}
+});
+
+function send(m){
+  if(isHost){if(handle(S,myId,m))push()}
+  else if(conn?.open)conn.send(m);
+}
+
+// ---------- screens ----------
+const art=`<svg viewBox="0 0 400 150" role="img" aria-label="Five cartoon friends; one wears dark glasses and looks suspicious">
+<g stroke="#1b1b1b" stroke-width="4">
+<rect x="14" y="40" width="64" height="100" rx="32" fill="#14a38b"/><rect x="92" y="28" width="64" height="112" rx="32" fill="#fff"/>
+<rect x="170" y="18" width="64" height="122" rx="32" fill="#e8344e"/><rect x="248" y="32" width="64" height="108" rx="32" fill="#3d7fe0"/>
+<rect x="326" y="44" width="64" height="96" rx="32" fill="#ff8a1f"/></g>
+<g fill="#1b1b1b"><circle cx="36" cy="72" r="5"/><circle cx="56" cy="72" r="5"/><circle cx="114" cy="62" r="5"/><circle cx="134" cy="62" r="5"/>
+<circle cx="270" cy="64" r="5"/><circle cx="290" cy="64" r="5"/><circle cx="348" cy="76" r="5"/><circle cx="368" cy="76" r="5"/>
+<rect x="178" y="44" width="48" height="16" rx="6"/></g>
+<g fill="none" stroke="#1b1b1b" stroke-width="4" stroke-linecap="round"><path d="M38 90q8 8 16 0M116 80q8 8 16 0M272 82q8 8 16 0M350 94q8 8 16 0M190 82h22"/></g>
+<text x="232" y="16" font-family="Lilita One,sans-serif" font-size="26" fill="#1b1b1b">?</text></svg>`;
+
+const nm=id=>V?.players.find(p=>p.id===id)?.name??'?';
+const ansText=v=>V.kind==='who'?nm(v):v;
+const amHost=()=>V&&V.host===myId;
+
+function home(){
+  return `<h1>Odd Answer Out</h1>${art}
+  <div class="card">
+    <p class="lbl">Your name</p>
+    <input id="name" maxlength="16" placeholder="e.g. Aisha" value="${esc(name)}" autocomplete="nickname">
+    ${urlCode?`<button id="join" data-code="${urlCode}">Join room ${urlCode}</button><button class="alt" id="create">Create a new room instead</button>`
+    :`<button id="create">Create a room</button>
+    <p class="lbl">Or join with a code</p><div class="row"><input id="code" maxlength="5" placeholder="ABCDE" autocapitalize="characters" style="text-transform:uppercase"><div style="flex:0 0 110px"><button id="join">Join</button></div></div>`}
+  </div>
+  <div class="card"><h2>How to play</h2><ol>
+  <li>Everyone gets the same question, except one secret imposter, who gets a different one. Even the imposter doesn't know they're the imposter.</li>
+  <li>Everyone answers in secret.</li><li>Answers are revealed with the real question. Explain your answer, then vote for who you think had the other question.</li>
+  </ol><small>2–5 players, each on their own phone. Catch the imposter and the crew get +1 each. If the imposter gets away with it, they get +2.</small></div>`;
+}
+
+function playerList(showDone){
+  return `<ul>${V.players.map(p=>`<li><span>${esc(p.name)}${p.id===myId?' <small>(you)</small>':''}${p.id===V.host?' <small>· host</small>':''}</span>
+  <span>${!p.on?'<span class="tag">offline</span>':showDone?(p.done?'<span class="tag ok">done</span>':'<span class="tag">thinking…</span>'):`<span class="tag">${p.score} pts</span>`}</span></li>`).join('')}</ul>`;
+}
+
+function deckPicker(){
+  const d=[['who','Who in this group'],['creative','Creative'],['mix','Mix']];
+  return `<p class="lbl">Question pack</p><div class="row">${d.map(([k,l])=>`<button class="pick" data-deck="${k}" aria-pressed="${V.deck===k}">${l}</button>`).join('')}</div>`;
+}
+
+function lobby(){
+  const n=V.players.filter(p=>p.on).length;
+  return `<div class="card pop"><p class="lbl">Room code</p><div class="code">${esc(V.code)}</div>
+  <p><small>Send this link to your friends. They open it on their phone, type a name, and they're in.</small></p>
+  <input readonly value="${esc(link())}" id="linkbox" aria-label="Room link"><button id="share">Share link</button></div>
+  <div class="card"><h2>Players ${n}/${MAX}</h2>${playerList(false)}</div>
+  ${amHost()?`<div class="card">${deckPicker()}<button id="start" ${n<2?'disabled':''}>${n<2?'Need at least 2 players':'Start game'}</button></div>`
+  :`<div class="card"><p>Waiting for the host to start…</p></div>`}`;
+}
+
+function answer(){
+  const done=V.myAnswer!=null, who=V.kind==='who';
+  return `<div class="card pop"><p class="lbl">Your question</p><div class="q">${esc(V.myQ)}</div></div>
+  <div class="card">${done?`<p class="lbl">Locked in</p><p class="big" style="font-size:28px">${esc(ansText(V.myAnswer))}</p><small>Waiting for everyone else.</small>`
+  :who?`<p class="lbl">Pick someone</p>${V.players.map(p=>`<button class="pick" data-choose="${esc(p.id)}" aria-pressed="${choice===p.id}">${esc(p.name)}${p.id===myId?' (you)':''}</button>`).join('')}<button id="lock" ${choice?'':'disabled'}>Lock in answer</button>`
+  :`<p class="lbl">Your answer (keep it short)</p><input id="txt" maxlength="60" placeholder="Type your answer" autocomplete="off"><button id="lock">Lock in answer</button>`}</div>
+  <div class="card">${playerList(true)}${amHost()?'<button class="alt" id="skip">Skip this question</button>':''}</div>`;
+}
+
+function answersCard(voting){
+  const items=V.players.filter(p=>p.id in V.answers).map(p=>voting
+    ?`<button class="pick" ${p.id!==myId?`data-vote="${esc(p.id)}"`:'disabled'} aria-pressed="${V.myVote===p.id}" style="display:flex;justify-content:space-between;gap:10px"><span>${esc(p.name)}${p.id===myId?' (you)':''}</span><span>${esc(ansText(V.answers[p.id]))}</span></button>`
+    :`<li><span>${esc(p.name)}</span><span class="ans">${esc(ansText(V.answers[p.id]))}</span></li>`).join('');
+  return `<div class="card">${voting?items:`<ul>${items}</ul>`}</div>`;
+}
+
+function discuss(){
+  return `<div class="card pop good"><p class="lbl">The crew's question was</p><div class="q">${esc(V.qCrew)}</div></div>
+  <div class="bar">One of you answered a different question. Take turns explaining your answer!</div>
+  ${answersCard(false)}
+  ${amHost()?'<button id="tovote">Everyone has explained. Vote!</button>':'<div class="card"><p>Explain your answer out loud. The host starts the vote.</p></div>'}`;
+}
+
+function vote(){
+  const n=V.players.filter(p=>p.on&&!p.done).length;
+  return `<div class="card pop"><p class="lbl">The crew's question was</p><div class="q" style="font-size:24px">${esc(V.qCrew)}</div></div>
+  <h2>Who had a different question?</h2>${answersCard(true)}
+  <div class="card"><small>${V.myVote?`You voted for ${esc(nm(V.myVote))}. You can change your vote until everyone has voted. `:'Tap a player to vote. '}Waiting for ${n} more.</small></div>`;
+}
+
+function result(){
+  const r=V.result, c=r.counts, sorted=[...V.players].sort((a,b)=>b.score-a.score);
+  return `<div class="card pop ${r.caught?'good':'imp'}"><p class="lbl">${r.caught?'Caught!':'Got away with it!'}</p>
+  <div class="q">${esc(nm(V.imp))} was the imposter</div>
+  <p style="margin:10px 0 0">Their question: <b>${esc(V.qImp)}</b></p></div>
+  <div class="card"><p class="lbl">Votes</p><ul>${V.players.map(p=>`<li><span>${esc(p.name)}</span><span class="tag ${p.id===V.imp?'red':''}">${c[p.id]||0} vote${c[p.id]===1?'':'s'}</span></li>`).join('')}</ul></div>
+  <div class="card"><h2>Scores</h2><ul>${sorted.map((p,i)=>`<li><span>${i===0&&p.score>0?'👑 ':''}${esc(p.name)}${p.id===myId?' <small>(you)</small>':''}</span><b>${p.score}</b></li>`).join('')}</ul></div>
+  ${amHost()?`<div class="card">${deckPicker()}<button id="start">Next round</button></div>`:'<div class="card"><p>Waiting for the host to start the next round…</p></div>'}`;
+}
+
+function draw(){
+  // keep a half-typed answer and focus across redraws
+  const a=document.activeElement, keep=a&&a.id&&a.tagName==='INPUT'?{id:a.id,v:a.value,s:a.selectionStart}:null;
+  const txt=document.getElementById('txt')?.value;
+  let h=(err?`<div class="bar">${esc(err)}</div>`:'')+(status?`<div class="bar" style="background:#1b1b1b">${esc(status)}</div>`:'');
+  if(!V)h+=peer?'':home();
+  else{
+    h+=`<div class="top"><span>Room ${esc(V.code)}</span><span>${V.round?'Round '+V.round:'Lobby'}</span></div>`;
+    h+={lobby,answer,discuss,vote,result}[V.phase]();
+  }
+  app.innerHTML=h;
+  const t=document.getElementById('txt');if(t&&txt)t.value=txt;
+  if(keep){const e=document.getElementById(keep.id);if(e){e.value=keep.v;e.focus();try{e.setSelectionRange(keep.s,keep.s)}catch{}}}
+}
+
+app.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||b.disabled)return;
+  const val=id=>document.getElementById(id)?.value??'';
+  if(b.id==='create'||b.id==='join'){
+    name=cleanName(val('name'));store.set('oaoName',name);err='';
+    if(b.id==='create')return startHost();
+    const c=(b.dataset.code||val('code')).toUpperCase().replace(/[^A-Z]/g,'');
+    if(c.length!==5){err='Room codes are 5 letters.';return draw()}
+    return startGuest(c);
+  }
+  if(b.id==='share'){
+    if(navigator.share)navigator.share({title:'Odd Answer Out',text:'Join my game! Room '+code,url:link()}).catch(()=>{});
+    else navigator.clipboard?.writeText(link()).then(()=>{b.textContent='Link copied!'},()=>{document.getElementById('linkbox').select()});
+    return;
+  }
+  if(b.dataset.deck)return send({t:'deck',deck:b.dataset.deck});
+  if(b.dataset.choose){choice=b.dataset.choose;return draw()}
+  if(b.id==='lock'){
+    const v=V.kind==='who'?choice:val('txt').trim();if(!v)return;
+    choice=null;send({t:'answer',val:v});return;
+  }
+  if(b.dataset.vote)return send({t:'vote',target:b.dataset.vote});
+  if(b.id==='start'||b.id==='tovote'||b.id==='skip')return send({t:b.id});
+});
+app.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='txt')document.getElementById('lock')?.click()});
+
+if(typeof Peer==='undefined')err='Could not load the game engine. Check your internet connection and reload.';
+draw();
+// a guest whose tab reloads goes straight back into the same room and seat
+try{if(typeof Peer!=='undefined'&&urlCode&&name&&sessionStorage.getItem('oaoIn')===urlCode)startGuest(urlCode)}catch{}
+}
+</script>
+</body>
+</html>
