@@ -54,6 +54,7 @@ small{font-size:14px;color:var(--mute)}
 .track{height:6px;border-radius:3px;background:rgba(62,240,255,.12);margin:12px 0 10px;overflow:hidden}
 #tickbar{height:100%;width:100%;background:linear-gradient(90deg,var(--lime),var(--cyan));transition:width .2s linear}
 li.now{background:rgba(62,240,255,.08);border-radius:10px;padding-inline:10px}li.now span:first-child::before{content:"▶ ";color:var(--lime)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
 .chat{max-height:240px;overflow-y:auto;margin:0 0 10px;padding:4px 2px}
 .msg{margin:0 0 8px;padding:8px 12px;border-radius:12px;background:rgba(62,240,255,.07);border:1px solid rgba(62,240,255,.15);overflow-wrap:anywhere;max-width:88%}
 .msg.mine{margin-left:auto;background:rgba(198,255,61,.1);border-color:rgba(198,255,61,.3)}.msg.mine b{color:var(--lime)}
@@ -65,121 +66,80 @@ li.now{background:rgba(62,240,255,.08);border-radius:10px;padding-inline:10px}li
 <body>
 <main id="app"></main>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" integrity="sha384-nlUQ8ZqCbvStErob+biJNzSgltf6urV3VGqhfIfzhmg9RXmpeRm76ELw0pYnKlTR" crossorigin="anonymous"></script>
+<script src="questions.js"></script>
 <script id="logic">
-// Pure game logic: no DOM, no network. Tested by test.js.
-const Q={
-who:[
-["Who's most likely to become famous?","Who's most likely to go viral for something embarrassing?"],
-["Who's most likely to become a millionaire?","Who's most likely to spend their whole salary in one weekend?"],
-["Who would survive the longest in a zombie apocalypse?","Who would be the first to die in a horror movie?"],
-["Who takes the longest to reply to a text?","Who sends the most voice notes?"],
-["Who's most likely to cry during a movie?","Who's most likely to fall asleep during a movie?"],
-["Who's most likely to get lost even with Google Maps?","Who's most likely to miss their flight?"],
-["Who's the best cook in this group?","Who would burn water if they tried to cook?"],
-["Who's most likely to forget a friend's birthday?","Who's most likely to plan a surprise party?"],
-["Who would win a reality dating show?","Who would get kicked off a reality show first?"],
-["Who's most likely to become a teacher?","Who's most likely to become a politician?"],
-["Who has the best taste in music?","Who has the most embarrassing playlist?"],
-["Who's most likely to adopt five cats?","Who's most likely to own a weird pet like a snake?"],
-["Who's most likely to talk their way out of a speeding ticket?","Who's most likely to get a speeding ticket?"],
-["Who spends the most time on their phone?","Who's most likely to scroll TikTok until 3am?"],
-["Who's most likely to start their own business?","Who's most likely to fall for a get-rich-quick scheme?"],
-["Who's the most dramatic person here?","Who would win an Oscar for acting?"],
-["Who's most likely to be late to their own wedding?","Who's always the last one to arrive?"],
-["Who would be the best parent?","Who would be the fun uncle or aunt that spoils the kids?"],
-["Who's most likely to move to another country?","Who's most likely to never leave their hometown?"],
-["Who's most likely to eat food that fell on the floor?","Who's most likely to eat something expired without checking?"],
-["Who gives the best advice?","Who's the first person you'd call in an emergency?"],
-["Who's most likely to crack their phone screen this year?","Who's most likely to lose their keys?"],
-["Who would be the best detective?","Who would be the best spy?"],
-["Who's most likely to secretly be a superhero?","Who's most likely to secretly be a villain?"],
-["Who would survive alone on a desert island?","Who would get rescued first because they'd complain the loudest?"],
-["Who has the most embarrassing search history?","Who has the most embarrassing photos on their phone?"],
-["Who's most likely to start drama in the group chat?","Who's most likely to leave the group chat on read?"],
-["Who's most likely to become a gym influencer?","Who's most likely to buy a gym membership and never go?"],
-["Who's the biggest foodie here?","Who's the pickiest eater here?"],
-["Who's most likely to sing karaoke without being asked?","Who's most likely to dance on a table?"],
-["Who would win a rap battle?","Who would win a debate?"],
-["Who's most likely to laugh at the wrong moment?","Who's most likely to say something awkward at a serious event?"],
-["Who's most likely to become a meme?","Who's most likely to write a bestselling book?"],
-["Who's the worst at keeping secrets?","Who knows everyone's gossip?"],
-["Who's most likely to win the lottery and lose the ticket?","Who's most likely to win a TV game show?"],
-["Who would be the best travel buddy?","Who would plan the whole trip in a spreadsheet?"],
-["Who's most likely to fall asleep anywhere?","Who's the hardest to wake up?"],
-["Who's most likely to get a tattoo they regret?","Who's most likely to dye their hair a crazy colour?"],
-["Who's most likely to cry when they're hungry?","Who gets the most hangry?"],
-["Who's the most competitive at board games?","Who's most likely to flip the table when they lose?"],
-["Who would be the best president?","Who would be the worst boss?"],
-["Who's most likely to talk to animals like they're people?","Who's most likely to talk to themselves out loud?"],
-["Who's most likely to get married first?","Who's most likely to stay single forever by choice?"],
-["Who's most likely to forget why they walked into a room?","Who's most likely to put the milk in the cupboard?"],
-["Who has the best laugh?","Who has the most contagious laugh?"],
-["Who's most likely to become a YouTuber?","Who's most likely to start a podcast nobody listens to?"],
-["Who's most likely to buy something just because it's on sale?","Who's most likely to have 50 tabs open right now?"],
-["Who would make the best movie villain?","Who would be the main character in a movie about this group?"],
-["Who's most likely to believe a conspiracy theory?","Who's most likely to believe their horoscope?"],
-["Who would last the longest without their phone?","Who would last the longest without coffee?"]
-],
-creative:[
-["How many hours could you survive without your phone?","How many hours of sleep do you need to feel human?"],
-["Name a food you'd bring to a picnic.","Name a food you'd eat at 3am."],
-["What's the best superpower to have?","What's a skill you wish you had?"],
-["If you were an animal, which would you be?","What animal would you never want as a pet?"],
-["What would you name your boat?","What would you name your pet goldfish?"],
-["How much money would it take for you to shave your head?","How much would you pay for the perfect pizza?"],
-["What's the worst gift you could give someone?","What's a gift you'd secretly regift?"],
-["Where would you go on your dream holiday?","Where would you hide if you were on the run?"],
-["What's the first thing you'd buy if you won the lottery?","What's the first thing you'd grab in a fire?"],
-["What's the best pizza topping?","What's something you'd put on toast?"],
-["Describe your perfect weekend in 3 words.","Describe your Monday mornings in 3 words."],
-["What song should play when you walk into a room?","What song gets stuck in your head the most?"],
-["What job would you be terrible at?","What job would you happily do for free?"],
-["What's the most useless invention you can imagine?","What invention would make your life easier?"],
-["What's a weird thing to say on a first date?","What's a weird thing to say at a job interview?"],
-["At what age would you retire if you could?","At what age do people become real adults?"],
-["What would your wrestler name be?","What would your rapper name be?"],
-["How many days could you survive in the jungle?","How many days could you go without showering?"],
-["What's the worst smell in the world?","What's the best smell in the world?"],
-["Which celebrity would you want as your best friend?","Which celebrity would you swap lives with for a day?"],
-["What would you do with one free hour every day?","What's the first thing you do when you wake up?"],
-["What's the scariest thing in the ocean?","What's something you'd find in a haunted house?"],
-["If you opened a restaurant, what would it serve?","What's your go-to snack?"],
-["What's a movie you could watch 100 times?","What's the first movie you remember watching?"],
-["If your life were a movie, what genre would it be?","What movie genre do you hate the most?"]
-]};
-
+// Pure game logic: no DOM, no network. Needs Q and GP from questions.js. Tested by test.js.
 const live=S=>S.players.filter(p=>p.on);
 const pick=a=>a[Math.floor(Math.random()*a.length)];
+const TURN_MS=10000, NEXT_MS=10000; // explanation time per player; pause on the result before the next round
+const DECKS=['who','creative','numbers'];
 
-function newGame(code,hostId){return{code,hostId,phase:'lobby',deck:'who',round:0,players:[],used:{who:[],creative:[]},answers:{},votes:{}}}
-
-function newRound(S){
-  const deck=S.deck==='mix'?pick(['who','creative']):S.deck, list=Q[deck];
-  let pool=list.map((_,i)=>i).filter(i=>!S.used[deck].includes(i));
-  if(!pool.length){S.used[deck]=[];pool=list.map((_,i)=>i)}
-  const i=pick(pool);S.used[deck].push(i);
-  const [crew,imp]=Math.random()<.5?list[i]:[list[i][1],list[i][0]];
-  Object.assign(S,{phase:'answer',kind:deck,qCrew:crew,qImp:imp,imp:pick(live(S)).id,answers:{},votes:{},chat:[],result:null,round:S.round+1});
+function newGame(code,hostId,used){
+  return{code,hostId,game:'odd',phase:'lobby',deck:'who',round:0,players:[],answers:{},votes:{},
+    used:Object.assign({who:[],creative:[],numbers:[],guess:[]},used)};
 }
 
-function tally(S){
+// Random question index from `deck` not played before; starts over once the whole deck is used.
+function take(S,deck,len){
+  const used=S.used[deck]=(S.used[deck]||[]).filter(i=>i<len);
+  let pool=[...Array(len).keys()].filter(i=>!used.includes(i));
+  if(!pool.length){used.length=0;pool=[...Array(len).keys()]}
+  const i=pick(pool);used.push(i);return i;
+}
+
+function newRound(S){
+  const base={phase:'answer',answers:{},votes:{},guesses:{},chat:[],result:null,nextAt:null,round:S.round+1};
+  if(S.game==='guess'){
+    const gp={};
+    for(const p of live(S))gp[p.id]={set:take(S,'guess',GP.length),real:Math.floor(Math.random()*4)};
+    return Object.assign(S,base,{kind:'guess',gp});
+  }
+  const deck=S.deck==='mix'?pick(DECKS):S.deck, list=Q[deck], i=take(S,deck,list.length);
+  const [crew,imp]=Math.random()<.5?list[i]:[list[i][1],list[i][0]];
+  Object.assign(S,base,{kind:deck,qCrew:crew,qImp:imp,imp:pick(live(S)).id});
+}
+
+function finish(S,result,now){S.result=result;S.phase='result';S.nextAt=now+NEXT_MS}
+
+function tally(S,now){
   const counts={};for(const t of Object.values(S.votes))counts[t]=(counts[t]||0)+1;
   const max=Math.max(0,...Object.values(counts)), top=Object.keys(counts).filter(k=>counts[k]===max);
   const caught=top.length===1&&top[0]===S.imp;
   for(const p of S.players){if(caught?p.id!==S.imp:p.id===S.imp)p.score+=caught?1:2}
-  S.result={counts,caught};S.phase='result';
+  finish(S,{counts,caught},now);
 }
 
-// Move on when every connected player has acted. Called after any answer, vote or disconnect.
-const TURN_MS=10000; // each player's explanation time
+// Guess the Prompt: +1 for each right guess, and +1 to the answerer for each friend who guessed their prompt.
+function scoreGuesses(S,now){
+  const right={};
+  for(const t of Object.keys(S.answers)){
+    right[t]=Object.keys(S.guesses).filter(g=>S.guesses[g][t]===S.gp[t].real);
+    for(const g of right[t])S.players.find(p=>p.id===g).score++;
+    S.players.find(p=>p.id===t).score+=right[t].length;
+  }
+  finish(S,{right},now);
+}
+
+const guessTargets=(S,id)=>Object.keys(S.answers).filter(t=>t!==id);
+const guessedAll=(S,id)=>guessTargets(S,id).every(t=>t in (S.guesses[id]||{}));
+
+// Move on when every connected player has acted. Called after any answer, vote, guess or disconnect.
 function advance(S,now=Date.now()){
   const ids=live(S).map(p=>p.id);
-  if(S.phase==='answer'&&ids.every(id=>id in S.answers))Object.assign(S,{phase:'discuss',order:Object.keys(S.answers),turn:0,turnEnds:now+TURN_MS});
-  if(S.phase==='vote'&&ids.every(id=>id in S.votes))tally(S);
+  if(S.phase==='answer'&&ids.every(id=>id in S.answers)){
+    if(S.kind==='guess')S.phase='guess';
+    else Object.assign(S,{phase:'discuss',order:Object.keys(S.answers),turn:0,turnEnds:now+TURN_MS});
+  }
+  if(S.phase==='vote'&&ids.every(id=>id in S.votes))tally(S,now);
+  if(S.phase==='guess'&&ids.every(id=>guessedAll(S,id)))scoreGuesses(S,now);
 }
 
-// Host calls this often: when a speaker's time is up, pass to the next; after the last, start the vote.
+// Host calls this often: runs the explanation turns, then the vote; starts the next round after the result pause.
 function tick(S,now=Date.now()){
+  if(S.phase==='result'&&S.nextAt&&now>=S.nextAt){
+    if(live(S).length<2){S.nextAt=null;return true}
+    newRound(S);return true;
+  }
   if(S.phase!=='discuss'||now<S.turnEnds)return false;
   if(++S.turn>=S.order.length)S.phase='vote';else S.turnEnds=now+TURN_MS;
   return true;
@@ -191,44 +151,53 @@ function handle(S,from,m){
   const isHost=from===S.hostId, has=id=>S.players.some(x=>x.id===id);
   if(m.t==='answer'&&S.phase==='answer'){
     const v=String(m.val??'').trim().slice(0,60);
-    if(!v||(S.kind==='who'&&!has(v)))return false;
+    if(!v||(S.kind==='who'&&!has(v))||(S.kind==='guess'&&!S.gp[from]))return false;
     S.answers[from]=v;advance(S);return true;
   }
   if(m.t==='vote'&&S.phase==='vote'&&has(m.target)&&m.target!==from){S.votes[from]=m.target;advance(S);return true}
-  if(m.t==='chat'&&['discuss','vote'].includes(S.phase)){
+  if(m.t==='guess'&&S.phase==='guess'&&guessTargets(S,from).includes(m.target)&&[0,1,2,3].includes(m.opt)){
+    (S.guesses[from]||={})[m.target]=m.opt;advance(S);return true;
+  }
+  if(m.t==='chat'&&['discuss','vote','guess'].includes(S.phase)){
     const text=String(m.text??'').trim().slice(0,140);if(!text)return false;
     (S.chat||=[]).push({id:from,text});if(S.chat.length>60)S.chat.shift();return true;
   }
   if(!isHost)return false;
-  if(m.t==='deck'&&['who','creative','mix'].includes(m.deck)){S.deck=m.deck;return true}
-  if(m.t==='start'&&['lobby','result'].includes(S.phase)&&live(S).length>=2){newRound(S);return true}
+  const between=['lobby','result'].includes(S.phase);
+  if(m.t==='game'&&between&&['odd','guess'].includes(m.game)){S.game=m.game;return true}
+  if(m.t==='deck'&&[...DECKS,'mix'].includes(m.deck)){S.deck=m.deck;return true}
+  if(m.t==='start'&&between&&live(S).length>=2){newRound(S);return true}
   if(m.t==='tovote'&&S.phase==='discuss'){S.phase='vote';return true}
   if(m.t==='skip'&&S.phase==='answer'){S.round--;newRound(S);return true}
   return false;
 }
 
-// What one player may see. The imposter's identity and question stay hidden until the result.
-function viewFor(S,id){
-  const ph=S.phase, open=['discuss','vote','result'].includes(ph);
+// What one player may see. Secrets (imposter, real prompts) stay hidden until the result.
+function viewFor(S,id,now=Date.now()){
+  const ph=S.phase, open=['discuss','vote','result'].includes(ph), g=S.kind==='guess';
   return{
-    code:S.code,phase:ph,round:S.round,deck:S.deck,kind:S.kind,me:id,host:S.hostId,
+    code:S.code,phase:ph,round:S.round,game:S.game,deck:S.deck,kind:S.kind,me:id,host:S.hostId,
     players:S.players.map(p=>({id:p.id,name:p.name,score:p.score,on:p.on,
-      done:ph==='answer'?p.id in S.answers:ph==='vote'?p.id in S.votes:false})),
-    myQ:ph==='answer'?(id===S.imp?S.qImp:S.qCrew):null,
+      done:ph==='answer'?p.id in S.answers:ph==='vote'?p.id in S.votes:ph==='guess'?guessedAll(S,p.id):false})),
+    myQ:ph!=='answer'?null:g?(S.gp[id]?GP[S.gp[id].set][S.gp[id].real]:null):(id===S.imp?S.qImp:S.qCrew),
     myAnswer:S.answers[id]??null,
-    qCrew:open?S.qCrew:null,
-    answers:open?S.answers:null,
-    chat:open?(S.chat||[]):[],
+    qCrew:open&&!g?S.qCrew:null,
+    answers:open&&!g?S.answers:null,
+    cards:g&&(ph==='guess'||ph==='result')?Object.keys(S.answers).map(t=>({id:t,answer:S.answers[t],options:GP[S.gp[t].set],
+      real:ph==='result'||t===id?S.gp[t].real:null,right:ph==='result'?S.result.right[t]:null})):null,
+    myGuesses:S.guesses?.[id]||{},
+    chat:open||ph==='guess'?(S.chat||[]):[],
     speaker:ph==='discuss'?S.order[S.turn]:null,
-    turnLeft:ph==='discuss'?Math.max(0,S.turnEnds-Date.now()):null, // remaining ms, so phone clocks needn't agree
+    // remaining ms rather than clock times, so phone clocks needn't agree
+    turnLeft:ph==='discuss'?Math.max(0,S.turnEnds-now):ph==='result'&&S.nextAt?Math.max(0,S.nextAt-now):null,
     turnNo:(S.turn??0)+1,turns:S.order?.length??0,
     myVote:S.votes[id]??null,
-    imp:ph==='result'?S.imp:null,
-    qImp:ph==='result'?S.qImp:null,
+    imp:ph==='result'&&!g?S.imp:null,
+    qImp:ph==='result'&&!g?S.qImp:null,
     result:S.result||null
   };
 }
-if(typeof module!=='undefined')module.exports={Q,newGame,newRound,tally,handle,viewFor,advance,tick,TURN_MS};
+if(typeof module!=='undefined')module.exports={Q,GP,newGame,newRound,tally,handle,viewFor,advance,tick,TURN_MS,NEXT_MS};
 </script>
 <script>
 {
@@ -249,7 +218,7 @@ function startHost(){
   status='Creating room…';draw();
   peer=new Peer(PFX+code);
   peer.on('open',()=>{
-    if(!S){S=newGame(code,myId);S.players.push({id:myId,name,score:0,on:true})}
+    if(!S){let used;try{used=JSON.parse(store.get('oaoUsed'))||undefined}catch{}S=newGame(code,myId,used);S.players.push({id:myId,name,score:0,on:true})}
     status='';history.replaceState(null,'','?r='+code);push();
   });
   peer.on('connection',c=>{
@@ -282,6 +251,7 @@ function push(){
     if(p.id===myId)V=viewFor(S,myId);
     else{const c=conns.get(p.id);if(c&&c.open)c.send({t:'view',v:viewFor(S,p.id)})}
   }
+  store.set('oaoUsed',JSON.stringify(S.used));
   draw();
 }
 
@@ -353,10 +323,14 @@ function home(){
     :`<button id="create">Create a room</button>
     <p class="lbl">Or join with a code</p><div class="row"><input id="code" maxlength="5" placeholder="ABCDE" autocapitalize="characters" style="text-transform:uppercase"><div style="flex:0 0 110px"><button id="join">Join</button></div></div>`}
   </div>
-  <div class="card"><h2>How to play</h2><ol>
+  <div class="card"><h2>Game 1 · Odd Answer Out</h2><ol>
   <li>Everyone gets the same question, except one secret imposter, who gets a different one. Even the imposter doesn't know they're the imposter.</li>
-  <li>Everyone answers in secret.</li><li>Answers are revealed with the real question. Explain your answer, then vote for who you think had the other question.</li>
-  </ol><small>2–5 players, each on their own phone. Catch the imposter and the crew get +1 each. If the imposter gets away with it, they get +2.</small></div>`;
+  <li>Everyone answers in secret.</li><li>The real question is revealed. Each player gets 10 seconds to explain, then everyone votes for who had the other question.</li>
+  </ol><small>Catch the imposter and the crew get +1 each. If the imposter gets away with it, they get +2.</small></div>
+  <div class="card"><h2>Game 2 · Guess the Prompt</h2><ol>
+  <li>Everyone gets their own secret prompt and answers it.</li>
+  <li>For each friend's answer you see 4 prompts. Pick the one you think they really got.</li>
+  </ol><small>+1 for every right guess, and +1 every time a friend guesses your prompt. 2–5 players, each on their own phone.</small></div>`;
 }
 
 function playerList(showDone){
@@ -365,8 +339,10 @@ function playerList(showDone){
 }
 
 function deckPicker(){
-  const d=[['who','Who in this group'],['creative','Creative'],['mix','Mix']];
-  return `<p class="lbl">Question pack</p><div class="row">${d.map(([k,l])=>`<button class="pick" data-deck="${k}" aria-pressed="${V.deck===k}">${l}</button>`).join('')}</div>`;
+  const g=[['odd','Odd Answer Out'],['guess','Guess the Prompt']];
+  const d=[['who','Who in this group'],['creative','Creative'],['numbers','Numbers'],['mix','Mix']];
+  return `<p class="lbl">Game</p><div class="row">${g.map(([k,l])=>`<button class="pick" data-game="${k}" aria-pressed="${V.game===k}">${l}</button>`).join('')}</div>
+  ${V.game==='odd'?`<p class="lbl">Question pack</p><div class="grid2">${d.map(([k,l])=>`<button class="pick" data-deck="${k}" aria-pressed="${V.deck===k}">${l}</button>`).join('')}</div>`:''}`;
 }
 
 function lobby(){
@@ -381,7 +357,9 @@ function lobby(){
 
 function answer(){
   const done=V.myAnswer!=null, who=V.kind==='who';
-  return `<div class="card pop"><p class="lbl">Your question</p><div class="q">${esc(V.myQ)}</div></div>
+  const g=V.kind==='guess';
+  return `<div class="card pop"><p class="lbl">${g?'Your secret prompt':'Your question'}</p><div class="q">${esc(V.myQ)}</div>
+  ${g?'<p style="margin:10px 0 0"><small>Answer it so your friends can guess the prompt. Be funny, not too obvious!</small></p>':''}</div>
   <div class="card">${done?`<p class="lbl">Locked in</p><p class="big" style="font-size:26px;color:var(--lime)">${esc(ansText(V.myAnswer))}</p><small>Waiting for everyone else.</small>`
   :who?`<p class="lbl">Pick someone</p>${V.players.map(p=>`<button class="pick" data-choose="${esc(p.id)}" aria-pressed="${choice===p.id}">${esc(p.name)}${p.id===myId?' (you)':''}</button>`).join('')}<button id="lock" ${choice?'':'disabled'}>Lock in answer</button>`
   :`<p class="lbl">Your answer (keep it short)</p><input id="txt" maxlength="60" placeholder="Type your answer" autocomplete="off"><button id="lock">Lock in answer</button>`}</div>
@@ -420,14 +398,41 @@ function vote(){
   ${chatBox()}`;
 }
 
+function guess(){
+  const mine=V.cards.find(c=>c.id===myId), others=V.cards.filter(c=>c.id!==myId), n=V.players.filter(p=>p.on&&!p.done).length;
+  return `<h2 class="pop">Which prompt did they get?</h2>
+  ${others.map(c=>`<div class="card"><p class="lbl">${esc(nm(c.id))} answered</p><div class="q" style="color:var(--lime)">“${esc(c.answer)}”</div>
+    ${c.options.map((o,i)=>`<button class="pick" data-g="${esc(c.id)}" data-o="${i}" aria-pressed="${V.myGuesses[c.id]===i}">${'ABCD'[i]}. ${esc(o)}</button>`).join('')}</div>`).join('')}
+  ${mine?`<div class="card"><p class="lbl">Your answer</p><p style="margin:0">“${esc(mine.answer)}” for <b>${esc(mine.options[mine.real])}</b>. Your friends are guessing.</p></div>`:''}
+  <div class="card"><small>You can change a guess until everyone is done. Waiting for ${n} more.</small></div>
+  ${chatBox()}`;
+}
+
+function nextBar(){
+  return `<div class="card turn"><div class="row" style="align-items:center"><p class="lbl" style="margin:0">Next round starts in</p><div id="tick" class="tick">10</div></div>
+  <div class="track"><div id="tickbar"></div></div>${amHost()?`${deckPicker()}<button id="start">Next round now</button>`:''}</div>`;
+}
+
+function scores(){
+  const sorted=[...V.players].sort((a,b)=>b.score-a.score);
+  return `<div class="card"><h2>Scores</h2><ul>${sorted.map((p,i)=>`<li><span>${i===0&&p.score>0?'👑 ':''}${esc(p.name)}${p.id===myId?' <small>(you)</small>':''}</span><b>${p.score}</b></li>`).join('')}</ul></div>`;
+}
+
+function guessResult(){
+  return `<h2 class="pop">The real prompts</h2>${V.cards.map(c=>`<div class="card"><p class="lbl">${esc(nm(c.id))} answered “${esc(c.answer)}” for</p>
+    <div class="q" style="font-size:20px;color:var(--lime)">${esc(c.options[c.real])}</div>
+    <p style="margin:8px 0 0"><small>${c.right.length?'Guessed right: '+c.right.map(id=>esc(nm(id))).join(', '):'Nobody guessed it!'}</small></p></div>`).join('')}
+  ${scores()}${nextBar()}`;
+}
+
 function result(){
-  const r=V.result, c=r.counts, sorted=[...V.players].sort((a,b)=>b.score-a.score);
+  if(V.kind==='guess')return guessResult();
+  const r=V.result, c=r.counts;
   return `<div class="card pop ${r.caught?'good':'imp'}"><p class="lbl">${r.caught?'Caught!':'Got away with it!'}</p>
   <div class="q">${esc(nm(V.imp))} was the imposter</div>
   <p style="margin:10px 0 0">Their question: <b>${esc(V.qImp)}</b></p></div>
   <div class="card"><p class="lbl">Votes</p><ul>${V.players.map(p=>`<li><span>${esc(p.name)}</span><span class="tag ${p.id===V.imp?'red':''}">${c[p.id]||0} vote${c[p.id]===1?'':'s'}</span></li>`).join('')}</ul></div>
-  <div class="card"><h2>Scores</h2><ul>${sorted.map((p,i)=>`<li><span>${i===0&&p.score>0?'👑 ':''}${esc(p.name)}${p.id===myId?' <small>(you)</small>':''}</span><b>${p.score}</b></li>`).join('')}</ul></div>
-  ${amHost()?`<div class="card">${deckPicker()}<button id="start">Next round</button></div>`:'<div class="card"><p>Waiting for the host to start the next round…</p></div>'}`;
+  ${scores()}${nextBar()}`;
 }
 
 function draw(){
@@ -438,7 +443,7 @@ function draw(){
   if(!V)h+=peer?'':home();
   else{
     h+=`<div class="top"><span>Room ${esc(V.code)}</span><span>${V.round?'Round '+V.round:'Lobby'}</span></div>`;
-    h+={lobby,answer,discuss,vote,result}[V.phase]();
+    h+={lobby,answer,discuss,vote,guess,result}[V.phase]();
   }
   if(V&&V!==draw.v){draw.v=V;V.deadline=V.turnLeft==null?null:Date.now()+V.turnLeft}
   const screen=V?V.phase+V.round:'';if(screen===draw.last)h=h.replaceAll(' pop','');draw.last=screen; // animate only on a new screen
@@ -465,6 +470,8 @@ app.addEventListener('click',e=>{
     return;
   }
   if(b.dataset.deck)return send({t:'deck',deck:b.dataset.deck});
+  if(b.dataset.game)return send({t:'game',game:b.dataset.game});
+  if(b.dataset.g)return send({t:'guess',target:b.dataset.g,opt:+b.dataset.o});
   if(b.dataset.choose){choice=b.dataset.choose;return draw()}
   if(b.id==='lock'){
     const v=V.kind==='who'?choice:val('txt').trim();if(!v)return;
@@ -489,7 +496,7 @@ setInterval(()=>{
   const el=document.getElementById('tick');if(!el||!V?.deadline)return;
   const ms=Math.max(0,V.deadline-Date.now());
   el.textContent=Math.ceil(ms/1000);el.classList.toggle('low',ms<=3000);
-  document.getElementById('tickbar').style.width=(ms/TURN_MS*100)+'%';
+  document.getElementById('tickbar').style.width=(ms/(V.phase==='result'?NEXT_MS:TURN_MS)*100)+'%';
 },200);
 
 if(typeof Peer==='undefined')err='Could not load the game engine. Check your internet connection and reload.';
