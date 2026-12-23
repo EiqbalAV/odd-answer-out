@@ -48,6 +48,12 @@ b{color:var(--cyan)}
 ol{margin:0;padding-left:22px}ol li{display:list-item;border:0;padding:4px 0}ol li::marker{color:var(--cyan);font-family:Orbitron}
 svg{display:block;width:100%;height:auto;margin:0 0 8px}
 small{font-size:14px;color:var(--mute)}
+.turn{border-color:var(--cyan);box-shadow:0 0 30px rgba(62,240,255,.25)}
+.tick{flex:0 0 auto;font:800 48px/1 Orbitron,sans-serif;color:var(--cyan);text-shadow:0 0 14px rgba(62,240,255,.6);text-align:right}
+.tick.low{color:var(--red);text-shadow:0 0 14px rgba(255,59,107,.7)}
+.track{height:6px;border-radius:3px;background:rgba(62,240,255,.12);margin:12px 0 10px;overflow:hidden}
+#tickbar{height:100%;width:100%;background:linear-gradient(90deg,var(--lime),var(--cyan));transition:width .2s linear}
+li.now{background:rgba(62,240,255,.08);border-radius:10px;padding-inline:10px}li.now span:first-child::before{content:"▶ ";color:var(--lime)}
 .chat{max-height:240px;overflow-y:auto;margin:0 0 10px;padding:4px 2px}
 .msg{margin:0 0 8px;padding:8px 12px;border-radius:12px;background:rgba(62,240,255,.07);border:1px solid rgba(62,240,255,.15);overflow-wrap:anywhere;max-width:88%}
 .msg.mine{margin-left:auto;background:rgba(198,255,61,.1);border-color:rgba(198,255,61,.3)}.msg.mine b{color:var(--lime)}
@@ -165,10 +171,18 @@ function tally(S){
 }
 
 // Move on when every connected player has acted. Called after any answer, vote or disconnect.
-function advance(S){
+const TURN_MS=10000; // each player's explanation time
+function advance(S,now=Date.now()){
   const ids=live(S).map(p=>p.id);
-  if(S.phase==='answer'&&ids.every(id=>id in S.answers))S.phase='discuss';
+  if(S.phase==='answer'&&ids.every(id=>id in S.answers))Object.assign(S,{phase:'discuss',order:Object.keys(S.answers),turn:0,turnEnds:now+TURN_MS});
   if(S.phase==='vote'&&ids.every(id=>id in S.votes))tally(S);
+}
+
+// Host calls this often: when a speaker's time is up, pass to the next; after the last, start the vote.
+function tick(S,now=Date.now()){
+  if(S.phase!=='discuss'||now<S.turnEnds)return false;
+  if(++S.turn>=S.order.length)S.phase='vote';else S.turnEnds=now+TURN_MS;
+  return true;
 }
 
 // Apply one message from player `from`. Returns true if state changed.
@@ -205,13 +219,16 @@ function viewFor(S,id){
     qCrew:open?S.qCrew:null,
     answers:open?S.answers:null,
     chat:open?(S.chat||[]):[],
+    speaker:ph==='discuss'?S.order[S.turn]:null,
+    turnLeft:ph==='discuss'?Math.max(0,S.turnEnds-Date.now()):null, // remaining ms, so phone clocks needn't agree
+    turnNo:(S.turn??0)+1,turns:S.order?.length??0,
     myVote:S.votes[id]??null,
     imp:ph==='result'?S.imp:null,
     qImp:ph==='result'?S.qImp:null,
     result:S.result||null
   };
 }
-if(typeof module!=='undefined')module.exports={Q,newGame,newRound,tally,handle,viewFor,advance};
+if(typeof module!=='undefined')module.exports={Q,newGame,newRound,tally,handle,viewFor,advance,tick,TURN_MS};
 </script>
 <script>
 {
@@ -374,7 +391,7 @@ function answer(){
 function answersCard(voting){
   const items=V.players.filter(p=>p.id in V.answers).map(p=>voting
     ?`<button class="pick" ${p.id!==myId?`data-vote="${esc(p.id)}"`:'disabled'} aria-pressed="${V.myVote===p.id}" style="display:flex;justify-content:space-between;gap:10px"><span>${esc(p.name)}${p.id===myId?' (you)':''}</span><span>${esc(ansText(V.answers[p.id]))}</span></button>`
-    :`<li><span>${esc(p.name)}</span><span class="ans">${esc(ansText(V.answers[p.id]))}</span></li>`).join('');
+    :`<li class="${p.id===V.speaker?'now':''}"><span>${esc(p.name)}</span><span class="ans">${esc(ansText(V.answers[p.id]))}</span></li>`).join('');
   return `<div class="card">${voting?items:`<ul>${items}</ul>`}</div>`;
 }
 
@@ -386,10 +403,13 @@ function chatBox(){
 
 function discuss(){
   return `<div class="card pop good"><p class="lbl">The crew's question was</p><div class="q">${esc(V.qCrew)}</div></div>
-  <div class="bar">One of you answered a different question. Take turns explaining your answer!</div>
+  <div class="card turn"><p class="lbl">Now explaining · ${V.turnNo} of ${V.turns}</p>
+    <div class="row" style="align-items:center"><div class="q" style="margin:0">${V.speaker===myId?'You! Go!':esc(nm(V.speaker))}</div><div id="tick" class="tick">10</div></div>
+    <div class="track"><div id="tickbar"></div></div>
+    <small>One of you answered a different question. Explain your answer in 10 seconds, out loud or in the chat.</small></div>
   ${answersCard(false)}
   ${chatBox()}
-  ${amHost()?'<button id="tovote">Everyone has explained. Vote!</button>':'<div class="card"><p>Explain your answer out loud. The host starts the vote.</p></div>'}`;
+  ${amHost()?'<button class="alt" id="tovote">Skip to the vote</button>':''}`;
 }
 
 function vote(){
@@ -420,6 +440,7 @@ function draw(){
     h+=`<div class="top"><span>Room ${esc(V.code)}</span><span>${V.round?'Round '+V.round:'Lobby'}</span></div>`;
     h+={lobby,answer,discuss,vote,result}[V.phase]();
   }
+  if(V&&V!==draw.v){draw.v=V;V.deadline=V.turnLeft==null?null:Date.now()+V.turnLeft}
   const screen=V?V.phase+V.round:'';if(screen===draw.last)h=h.replaceAll(' pop','');draw.last=screen; // animate only on a new screen
   app.innerHTML=h;
   const t=document.getElementById('txt');if(t&&txt)t.value=txt;
@@ -461,6 +482,15 @@ app.addEventListener('keydown',e=>{
   if(e.target.id==='txt')document.getElementById('lock')?.click();
   if(e.target.id==='chatin'){e.preventDefault();document.getElementById('chatsend')?.click()}
 });
+
+// countdown: touch only the timer elements, so typing in the chat isn't interrupted
+setInterval(()=>{
+  if(isHost&&S&&tick(S))push();
+  const el=document.getElementById('tick');if(!el||!V?.deadline)return;
+  const ms=Math.max(0,V.deadline-Date.now());
+  el.textContent=Math.ceil(ms/1000);el.classList.toggle('low',ms<=3000);
+  document.getElementById('tickbar').style.width=(ms/TURN_MS*100)+'%';
+},200);
 
 if(typeof Peer==='undefined')err='Could not load the game engine. Check your internet connection and reload.';
 draw();
